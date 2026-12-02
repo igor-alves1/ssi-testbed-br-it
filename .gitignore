@@ -13,3 +13,11 @@ data/
 # Sistema operacional e editores
 .DS_Store
 .vscode/
+
+# Logs e PIDs de execução local
+.logs/
+.pids/
+
+# Logs e PIDs de execução local
+.logs/
+.pids/

@@ -1,0 +1,45 @@
+{
+  "realm": "testbed-br-it",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "verifier-italia",
+      "name": "Agente Verificador (Itália)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "testbed-verifier-secret-2026",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "wallet-web-app",
+      "name": "Portal Web e Carteira Digital (Brasil - UFF)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:4000/*"],
+      "webOrigins": ["http://localhost:4000"]
+    }
+  ],
+  "users": [
+    {
+      "username": "20261042",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Igor",
+      "lastName": "Rodrigues",
+      "email": "igor.rodrigues@id.uff.br",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "uff123",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
