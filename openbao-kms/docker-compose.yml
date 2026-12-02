@@ -1,0 +1,9 @@
+services:
+  openbao:
+    image: quay.io/openbao/openbao:latest
+    container_name: openbao-ssi
+    command: server -dev -dev-root-token-id="openbao-root-ssi" -dev-listen-address="0.0.0.0:8200"
+    cap_add:
+      - IPC_LOCK
+    ports:
+      - "8200:8200"

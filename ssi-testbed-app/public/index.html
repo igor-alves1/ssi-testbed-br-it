@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Testbed SSI Brasil–Itália | Arquitetura PIDDF</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --br: #10b981;
+      --it: #3b82f6;
+      --kc: #f59e0b;
+      --danger: #ef4444;
+      --code-bg: #020617;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 24px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 20px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    header h1 { margin: 0 0 6px 0; font-size: 1.45rem; }
+    header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    .oidc-bar {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 18px; margin-bottom: 20px; display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
+    .card h2 { margin-top: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 0.72rem; padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+    .badge-br { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .badge-it { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+    .badge-wallet { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+    .badge-kc { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
+    input {
+      width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--code-bg); color: var(--text); font-size: 0.9rem;
+    }
+    input[readonly] { opacity: 0.75; cursor: not-allowed; border-style: dashed; }
+    button, .btn-link {
+      display: inline-block; text-align: center; text-decoration: none;
+      width: 100%; margin-top: 14px; padding: 11px; border: none; border-radius: 6px;
+      font-weight: 600; cursor: pointer; font-size: 0.92rem; transition: opacity 0.15s;
+    }
+    button:hover, .btn-link:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-kc { background: var(--kc); color: #451a03; width: auto; margin-top: 0; padding: 9px 16px; }
+    .btn-br { background: var(--br); color: #052e16; }
+    .btn-it { background: var(--it); color: #fff; }
+    .btn-sec { background: #334155; color: #f8fafc; margin-top: 10px; }
+    .btn-danger { background: transparent; border: 1px solid var(--danger); color: #fca5a5; margin-top: 10px; }
+    pre {
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px;
+      padding: 12px; font-size: 0.78rem; overflow-x: auto; color: #cbd5e1; max-height: 280px;
+    }
+    .cred-item {
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; margin-top: 10px; font-size: 0.85rem;
+    }
+    .status-ok { color: #34d399; font-weight: 600; }
+    .status-err { color: #f87171; font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Testbed SSI Binacional: Brasil (UFF) &harr; Itália</h1>
+        <p>Hyperledger Fabric (DIDs + Audit Logs) &bull; OpenBao KMS &bull; W3C VC (Ed25519) &bull; Keycloak OIDC</p>
+      </div>
+    </header>
+
+    <!-- BARRA DE AUTENTICAÇÃO OIDC (KEYCLOAK) -->
+    <div class="oidc-bar">
+      <div>
+        <span class="badge badge-kc">KEYCLOAK OIDC &bull; testbed-br-it</span>
+        <span id="oidcStatusText" style="margin-left:8px; font-size:0.9rem;">Verificando sessão...</span>
+      </div>
+      <div id="oidcActionArea"></div>
+    </div>
+
+    <div class="grid">
+      <!-- COLUNA 1: EMISSOR BRASIL -->
+      <div class="card">
+        <h2><span class="badge badge-br">BRASIL &bull; Org1MSP</span> Emissor Institucional (UFF)</h2>
+        <p style="font-size:0.83rem; color:var(--muted);">
+          DID (OpenBao KMS &rarr; Fabric <code>:3001</code>):<br>
+          <span id="issuerDid" class="mono" style="color:#34d399;">Carregando...</span>
+        </p>
+
+        <label>Nome Completo (extraído do token Keycloak)</label>
+        <input id="inpName" readonly placeholder="Faça login no Keycloak acima" />
+
+        <label>Matrícula Institucional (extraída do token Keycloak)</label>
+        <input id="inpReg" readonly placeholder="Faça login no Keycloak acima" />
+
+        <label>Curso / Programa</label>
+        <input id="inpCourse" value="Ciência da Computação" />
+
+        <label>Instituição Emissora</label>
+        <input id="inpUniv" value="Universidade Federal Fluminense (UFF)" />
+
+        <button id="btnIssue" class="btn-br" onclick="issueCredential()" disabled>
+          1. Emitir Credencial Verificável (Brasil)
+        </button>
+        <button class="btn-danger" onclick="revokeIssuer()">Simular Revogação do DID no Fabric (Org1)</button>
+      </div>
+
+      <!-- COLUNA 2: CARTEIRA DIGITAL OFF-CHAIN -->
+      <div class="card">
+        <h2><span class="badge badge-wallet">HOLDER &bull; Off-Chain</span> Carteira Digital</h2>
+        <p style="font-size:0.83rem; color:var(--muted);">
+          Identificador privado local (nunca gravado na blockchain):<br>
+          <span id="holderDid" class="mono" style="color:#c084fc;">Carregando...</span>
+        </p>
+
+        <div id="credentialsList">
+          <p style="font-size:0.85rem; color:var(--muted);">Nenhuma credencial armazenada ainda.</p>
+        </div>
+      </div>
+
+      <!-- COLUNA 3: VERIFICADOR ITÁLIA + AUDITORIA -->
+      <div class="card">
+        <h2><span class="badge badge-it">ITÁLIA &bull; Org2MSP</span> Verificador &amp; Auditoria</h2>
+        <p style="font-size:0.83rem; color:var(--muted);">
+          Valida assinatura OpenBao via Fabric (<code>:3002</code>), grava auditoria e gera JWT no Keycloak.
+        </p>
+
+        <button class="btn-it" onclick="presentToItaly()">2. Apresentar Credencial na Itália &amp; Gerar JWT</button>
+        <button class="btn-sec" onclick="loadAuditLogs()">Consultar Logs Imutáveis (Chaincode auditlogs)</button>
+
+        <div id="verifyStatus" style="margin-top:14px; font-size:0.88rem;"></div>
+        <pre id="verifyOutput">Aguardando operação...</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadWalletState() {
+      const resp = await fetch('/wallet/state');
+      const data = await resp.json();
+      document.getElementById('holderDid').textContent = data.holderDid;
+      document.getElementById('issuerDid').textContent = data.issuerInfo.did || 'Offline';
+
+      const statusText = document.getElementById('oidcStatusText');
+      const actionArea = document.getElementById('oidcActionArea');
+      const btnIssue = document.getElementById('btnIssue');
+
+      if (data.oidcUser) {
+        statusText.innerHTML = `<span class="status-ok">&#10003; Autenticado:</span> ${data.oidcUser.name} (Matrícula: <strong>${data.oidcUser.username}</strong>)`;
+        actionArea.innerHTML = `<a href="/auth/logout" class="btn-link btn-kc" style="background:#334155;color:#fff;">Sair</a>`;
+        document.getElementById('inpName').value = data.oidcUser.name;
+        document.getElementById('inpReg').value = data.oidcUser.username;
+        btnIssue.disabled = false;
+      } else {
+        statusText.innerHTML = `<span style="color:#fbbf24;">Não autenticado.</span> Faça login na UFF para habilitar a emissão.`;
+        actionArea.innerHTML = `<a href="/auth/login" class="btn-link btn-kc">Entrar com Keycloak (UFF)</a>`;
+        document.getElementById('inpName').value = '';
+        document.getElementById('inpReg').value = '';
+        btnIssue.disabled = true;
+      }
+
+      const listEl = document.getElementById('credentialsList');
+      if (!data.credentials || data.credentials.length === 0) {
+        listEl.innerHTML = '<p style="font-size:0.85rem; color:var(--muted);">Nenhuma credencial armazenada ainda.</p>';
+        return;
+      }
+
+      listEl.innerHTML = data.credentials.map(c => `
+        <div class="cred-item">
+          <div style="color:#34d399; font-weight:600;">&#10003; ${c.type}</div>
+          <div style="margin-top:4px;"><strong>Titular:</strong> ${c.subject.name} (${c.subject.registrationId})</div>
+          <div><strong>Curso:</strong> ${c.subject.course}</div>
+          <div class="mono" style="margin-top:6px; color:var(--muted);">Emissor: ${c.issuerDid}</div>
+        </div>
+      `).join('');
+    }
+
+    async function issueCredential() {
+      const body = {
+        course: document.getElementById('inpCourse').value,
+        university: document.getElementById('inpUniv').value,
+      };
+      const resp = await fetch('/wallet/request-credential', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!resp.ok) {
+        const err = await resp.json();
+        alert('Erro ao emitir: ' + err.error);
+        return;
+      }
+      await loadWalletState();
+    }
+
+    async function presentToItaly() {
+      const statusEl = document.getElementById('verifyStatus');
+      const outEl = document.getElementById('verifyOutput');
+      statusEl.innerHTML = 'Validando assinatura OpenBao no Fabric (Itália :3002) e trocando token no Keycloak (:8080)...';
+
+      const resp = await fetch('/wallet/present', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await resp.json();
+
+      if (resp.ok && data.verified) {
+        statusEl.innerHTML = '<span class="status-ok">&#10003; Credencial validada na Itália e JWT emitido pelo Keycloak!</span>';
+      } else {
+        statusEl.innerHTML = `<span class="status-err">&#10007; ${data.error || 'Falha na verificação'}</span>`;
+      }
+      outEl.textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function loadAuditLogs() {
+      const statusEl = document.getElementById('verifyStatus');
+      const outEl = document.getElementById('verifyOutput');
+      statusEl.innerHTML = 'Consultando trilha imutável no chaincode <code>auditlogs</code> (via Itália :3002)...';
+      const resp = await fetch('/wallet/audit-logs');
+      const logs = await resp.json();
+      statusEl.innerHTML = `<span class="status-ok">&#10003; ${logs.length} evento(s) auditável(is) encontrado(s) no ledger.</span>`;
+      outEl.textContent = JSON.stringify(logs, null, 2);
+    }
+
+    async function revokeIssuer() {
+      if (!confirm('Isso marcará o DID do emissor como REVOGADO (deactivated: true) no Hyperledger Fabric via Org1. Continuar?')) return;
+      const resp = await fetch('/wallet/demo-revoke-issuer', { method: 'POST' });
+      const data = await resp.json();
+      alert(data.message || data.error);
+    }
+
+    loadWalletState();
+  </script>
+</body>
+</html>

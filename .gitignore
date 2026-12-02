@@ -1,0 +1,15 @@
+# Dependências e builds
+node_modules/
+dist/
+vendor/
+*.tar.gz
+
+# Estados locais e chaves privadas temporárias
+data/
+.env
+*.pem
+*.key
+
+# Sistema operacional e editores
+.DS_Store
+.vscode/
