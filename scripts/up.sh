@@ -26,9 +26,13 @@ echo "=== [2/6] Implantando chaincodes 'didregistry' e 'auditlogs' ==="
 
 echo "=== [3/6] Subindo Keycloak OIDC e OpenBao KMS ==="
 cd "$ROOT_DIR/keycloak-oidc"
+docker rm -f keycloak-ssi 2>/dev/null || true
+docker compose down -v 2>/dev/null || true
 docker compose up -d
 
 cd "$ROOT_DIR/openbao-kms"
+docker rm -f openbao-ssi 2>/dev/null || true
+docker compose down -v 2>/dev/null || true
 docker compose up -d
 
 echo "Aguardando OpenBao (:8200)..."
