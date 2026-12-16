@@ -47,8 +47,8 @@ function urlToDidWeb(urlStr: string): string {
 }
 
 interface IssuerIdentity {
-    did: string; // Âncora soberana no Hyperledger Fabric (did:fabric:br:...)
-    webDid: string; // Ponte W3C HTTPS para carteiras mobile (did:web:...)
+    did: string; // Sovereign anchor on Hyperledger Fabric (did:fabric:br:...)
+    webDid: string; // W3C HTTPS bridge for mobile wallets (did:web:...)
     publicJwk: PublicJwk;
 }
 
@@ -152,12 +152,12 @@ async function appendAuditLog(
             }),
         });
     } catch (err) {
-        console.error(`[AUDIT LOG ERROR] Falha ao gravar evento ${eventType}:`, err);
+        console.error(`[AUDIT LOG ERROR] Failed to record event ${eventType}:`, err);
     }
 }
 
 // ============================================================================
-// FUNÇÃO COMPARTILHADA DE EMISSÃO (OpenBao KMS + Auditoria Fabric Org1)
+// SHARED ISSUANCE PIPELINE (OpenBao KMS + Fabric Org1 Audit)
 // ============================================================================
 async function issueAcademicVcJwt(
     issuerIdentity: IssuerIdentity,
@@ -239,7 +239,7 @@ async function issueAcademicVcJwt(
 }
 
 // ============================================================================
-// FUNÇÃO COMPARTILHADA DE VERIFICAÇÃO (Holder Key + Fabric Org2 + Keycloak JWT)
+// SHARED VERIFICATION PIPELINE (Holder Key + Fabric Org2 + Keycloak JWT)
 // ============================================================================
 async function resolveCanonicalFabricDid(unverifiedVc: Record<string, unknown>): Promise<string> {
     const vcClaimObj = unverifiedVc.vc as
@@ -259,7 +259,7 @@ async function resolveCanonicalFabricDid(unverifiedVc: Record<string, unknown>):
         return rawIss;
     }
 
-    // 1. Extrai a âncora canônica did:fabric diretamente da evidência assinada na VC
+    // 1. Extract canonical did:fabric anchor directly from signed VC evidence
     const anchoredDid = vcClaimObj?.evidence?.find(
         (ev) => typeof ev.fabricDid === 'string' && ev.fabricDid.startsWith('did:fabric:')
     )?.fabricDid;
@@ -267,7 +267,7 @@ async function resolveCanonicalFabricDid(unverifiedVc: Record<string, unknown>):
         return anchoredDid;
     }
 
-    // 2. Fallback: caso seja did:web externo sem evidence, consulta alsoKnownAs no did.json
+    // 2. Fallback: resolve alsoKnownAs from issuer's /.well-known/did.json
     if (rawIss.startsWith('did:web:')) {
         const host = decodeURIComponent(rawIss.slice('did:web:'.length));
         const didJsonResp = await fetch(`https://${host}/.well-known/did.json`);
@@ -280,7 +280,7 @@ async function resolveCanonicalFabricDid(unverifiedVc: Record<string, unknown>):
         }
     }
 
-    throw new Error(`Não foi possível mapear o emissor '${rawIss}' para um DID ancorado no Hyperledger Fabric`);
+    throw new Error(`Unable to map issuer '${rawIss}' to a sovereign DID anchored on Hyperledger Fabric`);
 }
 
 async function verifyAcademicVpJwt(
@@ -296,7 +296,7 @@ async function verifyAcademicVpJwt(
 
     const vpBody = outerPayload.vp as { verifiableCredential?: unknown[] } | undefined;
     if (vpBody && Array.isArray(vpBody.verifiableCredential)) {
-        // Caso 1: VP JWT assinada pela carteira envolvendo a VC
+        // Case 1: Signed VP JWT wrapping the VC
         const resolved = resolveHolderKeyFromJwt(outerHeader, outerPayload);
         holderDid = resolved.holderDid;
         verifyHolderJwt(incomingJwt, resolved.holderJwk);
@@ -304,32 +304,32 @@ async function verifyAcademicVpJwt(
 
         if (expectedNonce && outerPayload.nonce !== expectedNonce) {
             throw new Error(
-                `Nonce inválido na VP: esperado '${expectedNonce}', recebido '${String(outerPayload.nonce || '')}'`
+                `Invalid VP nonce: expected '${expectedNonce}', received '${String(outerPayload.nonce || '')}'`
             );
         }
 
         const rawFirstVc = vpBody.verifiableCredential[0];
         vcJwt = typeof rawFirstVc === 'string' ? rawFirstVc : '';
         if (!vcJwt) {
-            throw new Error('Nenhuma Credencial Verificável (JWT-VC) encontrada dentro de vp.verifiableCredential');
+            throw new Error('No Verifiable Credential (JWT-VC) found inside vp.verifiableCredential');
         }
     } else if (outerPayload.vc && typeof outerPayload.vc === 'object') {
-        // Caso 2: Carteira enviou o JWT-VC diretamente (quando require_cryptographic_holder_binding = false)
+        // Case 2: Direct JWT-VC token sent by wallet when require_cryptographic_holder_binding = false
         vcJwt = incomingJwt;
         const innerVc = outerPayload.vc as { credentialSubject?: Record<string, unknown> };
         holderDid =
             String(outerPayload.sub || innerVc.credentialSubject?.id || '').split('#')[0] || 'holder-unbound';
     } else {
-        throw new Error('Token recebido não contém estrutura VP (vp.verifiableCredential) nem VC (vc)');
+        throw new Error('Incoming token contains neither a VP (vp.verifiableCredential) nor a VC (vc) structure');
     }
 
-    // 4. Resolve o DID institucional canônico (did:fabric:br:...) no nó italiano do Fabric (:3002)
+    // 4. Resolve canonical institutional DID (did:fabric:br:...) on the Italian Fabric node (:3002)
     const { payload: unverifiedVc } = decodeJwt(vcJwt);
     const issuerFabricDid = await resolveCanonicalFabricDid(unverifiedVc);
 
     const vdrResp = await fetch(`${VDR_ITALY_URL}/1.0/identifiers/${encodeURIComponent(issuerFabricDid)}`);
     if (!vdrResp.ok) {
-        throw new Error(`DID do emissor (${issuerFabricDid}) não encontrado no ledger da Itália (:3002)`);
+        throw new Error(`Issuer DID (${issuerFabricDid}) not found on the Italian ledger node (:3002)`);
     }
 
     const didResolution = (await vdrResp.json()) as {
@@ -353,18 +353,18 @@ async function verifyAcademicVpJwt(
             `reason=issuer_did_deactivated;flow=${flowLabel}`
         );
         const revokedErr = new Error(
-            'Credencial rejeitada: o DID institucional do emissor foi revogado/desativado no Hyperledger Fabric.'
+            'Credential rejected: the issuing institution DID has been revoked/deactivated on Hyperledger Fabric.'
         );
         (revokedErr as Error & { statusCode?: number; fabricResolution?: unknown }).statusCode = 403;
         (revokedErr as Error & { fabricResolution?: unknown }).fabricResolution = didResolution;
         throw revokedErr;
     }
 
-    // 5. Valida assinatura Ed25519 da UFF (OpenBao KMS) usando exclusivamente a chave do ledger italiano
+    // 5. Verify UFF's Ed25519 signature (OpenBao KMS) strictly against the public key anchored on the Italian peer
     const activeKeyId = didResolution.didDocument.assertionMethod[0];
     const activeMethod = didResolution.didDocument.verificationMethod.find((vm) => vm.id === activeKeyId);
     if (!activeMethod) {
-        throw new Error('Nenhuma chave de asserção ativa encontrada no DID Document do Fabric');
+        throw new Error('No active assertion key found in the Fabric DID Document');
     }
 
     const verifiedVc = verifyJwtEdDsa(vcJwt, activeMethod.publicKeyJwk);
@@ -375,21 +375,21 @@ async function verifyAcademicVpJwt(
 
     const types = verifiedVcObj?.type || [];
     if (!types.includes('AcademicAffiliationCredential')) {
-        throw new Error(`Tipo de credencial inesperado: ${types.join(', ')}`);
+        throw new Error(`Unexpected credential type: ${types.join(', ')}`);
     }
 
-    // 6. Valida Holder Binding (titular que assinou a VP === sujeito da VC)
+    // 6. Validate Holder Binding (VP signer === VC subject)
     const subjectObj = verifiedVcObj.credentialSubject || {};
     const subjectDid = String(verifiedVc.sub || subjectObj.id || '').split('#')[0];
     if (hasVpProof && subjectDid !== holderDid) {
         throw new Error(
-            `Falha de Holder Binding: apresentador (${holderDid}) difere do titular da credencial (${subjectDid})`
+            `Holder Binding mismatch: presenter (${holderDid}) does not match credential subject (${subjectDid})`
         );
     }
 
-    // 7. Emite JWT Federado no Keycloak
+    // 7. Exchange verified proof for a Federated OIDC JWT via Keycloak
     let keycloakTokenData: Record<string, unknown> = {
-        warning: 'KEYCLOAK_CLIENT_SECRET não informado ao iniciar o servidor',
+        warning: 'KEYCLOAK_CLIENT_SECRET was not provided when starting the server',
     };
     let decodedKeycloakJwt: Record<string, unknown> | null = null;
 
@@ -413,7 +413,7 @@ async function verifyAcademicVpJwt(
         }
     }
 
-    // 8. Grava trilha imutável no chaincode auditlogs via Itália (Org2MSP)
+    // 8. Commit immutable audit record on Hyperledger Fabric via Italy (Org2MSP)
     await appendAuditLog(
         VDR_ITALY_URL,
         'CREDENTIAL_VERIFIED',
@@ -437,7 +437,7 @@ async function verifyAcademicVpJwt(
 }
 
 // ============================================================================
-// 1. AGENTE EMISSOR BRASIL (:4001) — OpenID4VCI + Ponte did:web <-> did:fabric
+// 1. BRAZIL ISSUER AGENT (:4001) — OpenID4VCI + W3C did:web <-> did:fabric Bridge
 // ============================================================================
 async function startBrazilIssuer(): Promise<IssuerIdentity> {
     const publicJwk = await fetchOpenBaoPublicJwk(OPENBAO_ADDR, OPENBAO_TOKEN, OPENBAO_ISSUER_KEY);
@@ -462,11 +462,11 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         });
         if (!regResp.ok) {
             const errText = await regResp.text();
-            throw new Error(`Falha ao registrar DID do emissor no Fabric: ${errText}`);
+            throw new Error(`Failed to anchor issuer DID on Hyperledger Fabric: ${errText}`);
         }
-        console.log(`[BRASIL - EMISSOR] Chave do OpenBao ancorada no Fabric (Org1): ${issuerIdentity.did}`);
+        console.log(`[BRAZIL - ISSUER] OpenBao key anchored on Fabric (Org1): ${issuerIdentity.did}`);
     } else {
-        console.log(`[BRASIL - EMISSOR] DID vinculado ao OpenBao carregado do Fabric: ${issuerIdentity.did}`);
+        console.log(`[BRAZIL - ISSUER] OpenBao-backed DID loaded from Fabric: ${issuerIdentity.did}`);
     }
 
     const preAuthOffers = new Map<string, PreAuthOfferSession>();
@@ -477,14 +477,14 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
     app.use(express.json({ limit: '2mb' }));
     app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-    // ---------------- PONTE W3C DID:WEB -> HYPERLEDGER FABRIC ----------------
+    // ---------------- W3C DID:WEB -> HYPERLEDGER FABRIC BRIDGE ----------------
     app.get('/.well-known/did.json', async (_req: Request, res: Response) => {
         try {
             const vdrResp = await fetch(
                 `${VDR_BRAZIL_URL}/1.0/identifiers/${encodeURIComponent(issuerIdentity.did)}`
             );
             if (!vdrResp.ok) {
-                res.status(404).json({ error: 'DID institucional não encontrado no Hyperledger Fabric' });
+                res.status(404).json({ error: 'Institutional DID not found on Hyperledger Fabric' });
                 return;
             }
 
@@ -498,7 +498,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
 
             if (fabricResolution.didDocumentMetadata?.deactivated) {
                 res.status(410).json({
-                    error: 'DID institucional revogado/desativado no Hyperledger Fabric',
+                    error: 'Institutional DID has been revoked/deactivated on Hyperledger Fabric',
                 });
                 return;
             }
@@ -534,26 +534,26 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         }
     });
 
-    // ---------------- METADADOS OPENID4VCI (Draft 11 + Draft 13/14) ----------------
+    // ---------------- OPENID4VCI METADATA (Draft 11 + Draft 13/14) ----------------
     app.get('/.well-known/openid-credential-issuer', (_req: Request, res: Response) => {
         const credentialDisplay = [
             {
-                name: 'Vínculo Acadêmico UFF (Brasil)',
-                locale: 'pt-BR',
+                name: 'UFF Academic Affiliation (Brazil)',
+                locale: 'en-US',
                 background_color: '#064e3b',
                 text_color: '#ffffff',
-                description: 'Credencial Verificável de Afiliação Acadêmica — Universidade Federal Fluminense',
+                description: 'Verifiable Academic Affiliation Credential — Universidade Federal Fluminense',
             },
         ];
 
         const claimsMetadata = {
             credentialSubject: {
-                name: { display: [{ name: 'Nome Completo', locale: 'pt-BR' }] },
-                registrationId: { display: [{ name: 'Matrícula', locale: 'pt-BR' }] },
-                email: { display: [{ name: 'E-mail Institucional', locale: 'pt-BR' }] },
-                course: { display: [{ name: 'Curso', locale: 'pt-BR' }] },
-                university: { display: [{ name: 'Universidade', locale: 'pt-BR' }] },
-                country: { display: [{ name: 'País', locale: 'pt-BR' }] },
+                name: { display: [{ name: 'Full Name', locale: 'en-US' }] },
+                registrationId: { display: [{ name: 'Student ID', locale: 'en-US' }] },
+                email: { display: [{ name: 'Institutional Email', locale: 'en-US' }] },
+                course: { display: [{ name: 'Academic Program', locale: 'en-US' }] },
+                university: { display: [{ name: 'Home University', locale: 'en-US' }] },
+                country: { display: [{ name: 'Country', locale: 'en-US' }] },
             },
         };
 
@@ -565,8 +565,8 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             token_endpoint: `${ISSUER_PUBLIC_URL}/vci/token`,
             display: [
                 {
-                    name: 'Universidade Federal Fluminense (UFF)',
-                    locale: 'pt-BR',
+                    name: 'Universidade Federal Fluminense (UFF - Brazil)',
+                    locale: 'en-US',
                 },
             ],
             credential_configurations_supported: {
@@ -592,7 +592,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
                     id: 'AcademicAffiliationCredential',
                     format: 'jwt_vc_json',
                     types: ['VerifiableCredential', 'AcademicAffiliationCredential'],
-                    cryptographic_binding_methods_supported: ['did:key', 'did:jwk', 'did'],
+                    cryptographic_binding_methods_supported: ['jwk', 'did:key', 'did:jwk', 'did'],
                     cryptographic_suites_supported: ['ES256', 'EdDSA', 'ES256K'],
                     display: credentialDisplay,
                     ...claimsMetadata,
@@ -620,13 +620,13 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         });
     });
 
-    // ---------------- CRIAÇÃO DE CREDENTIAL OFFER + QR CODE ----------------
+    // ---------------- CREDENTIAL OFFER CREATION + QR CODE ----------------
     app.post('/vci/offer', async (req: Request, res: Response) => {
         try {
             const authHeader = req.headers.authorization || '';
             if (!authHeader.startsWith('Bearer ')) {
                 res.status(401).json({
-                    error: 'Autenticação OIDC (Bearer Token do Keycloak) obrigatória para gerar oferta OpenID4VCI.',
+                    error: 'OIDC authentication (Keycloak Bearer Token) is required to generate an OpenID4VCI offer.',
                 });
                 return;
             }
@@ -639,12 +639,12 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
 
             const { course, university } = req.body as { course?: string; university?: string };
             if (!course) {
-                res.status(400).json({ error: 'O campo course é obrigatório' });
+                res.status(400).json({ error: 'Field course is required' });
                 return;
             }
 
             const student: StudentAttributes = {
-                name: String(verifiedOidcClaims.name || verifiedOidcClaims.preferred_username || 'Estudante UFF'),
+                name: String(verifiedOidcClaims.name || verifiedOidcClaims.preferred_username || 'UFF Student'),
                 registrationId: String(verifiedOidcClaims.preferred_username || verifiedOidcClaims.sub || ''),
                 email: String(verifiedOidcClaims.email || ''),
                 course,
@@ -684,7 +684,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             });
 
             console.log(
-                `[OPENID4VCI] Oferta gerada para ${student.name} (${student.registrationId}) -> code=${preAuthorizedCode.slice(0, 10)}...`
+                `[OPENID4VCI] Offer created for ${student.name} (${student.registrationId}) -> code=${preAuthorizedCode.slice(0, 10)}...`
             );
 
             res.status(201).json({
@@ -717,7 +717,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         });
     });
 
-    // ---------------- ENDPOINT DE TOKEN (PRE-AUTHORIZED CODE) ----------------
+    // ---------------- TOKEN ENDPOINT (PRE-AUTHORIZED CODE) ----------------
     app.post('/vci/token', (req: Request, res: Response) => {
         const grantType = String(req.body.grant_type || '');
         const preAuthCode = String(req.body['pre-authorized_code'] || req.body.pre_authorized_code || '');
@@ -725,7 +725,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         if (grantType !== 'urn:ietf:params:oauth:grant-type:pre-authorized_code') {
             res.status(400).json({
                 error: 'unsupported_grant_type',
-                error_description: 'Apenas pre-authorized_code é suportado.',
+                error_description: 'Only pre-authorized_code grant is supported.',
             });
             return;
         }
@@ -734,7 +734,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         if (!offer || offer.used || offer.expiresAt < Date.now()) {
             res.status(400).json({
                 error: 'invalid_grant',
-                error_description: 'pre-authorized_code inválido, expirado ou já utilizado.',
+                error_description: 'Invalid, expired, or already redeemed pre-authorized_code.',
             });
             return;
         }
@@ -751,7 +751,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             expiresAt: Date.now() + 5 * 60 * 1000,
         });
 
-        console.log(`[OPENID4VCI] Token emitido para matrícula ${offer.student.registrationId}`);
+        console.log(`[OPENID4VCI] Access token issued for student ID ${offer.student.registrationId}`);
 
         res.json({
             access_token: accessToken,
@@ -762,23 +762,23 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         });
     });
 
-    // ---------------- ENDPOINT DE EMISSÃO DA CREDENCIAL (/vci/credential) ----------------
+    // ---------------- CREDENTIAL ISSUANCE ENDPOINT (/vci/credential) ----------------
     app.post('/vci/credential', async (req: Request, res: Response) => {
         try {
             const authHeader = req.headers.authorization || '';
             if (!authHeader.toLowerCase().startsWith('bearer ')) {
-                res.status(401).json({ error: 'invalid_token', error_description: 'Bearer token ausente' });
+                res.status(401).json({ error: 'invalid_token', error_description: 'Missing Bearer token' });
                 return;
             }
 
             const accessToken = authHeader.slice(7).trim();
             const tokenSession = vciTokens.get(accessToken);
             if (!tokenSession || tokenSession.expiresAt < Date.now()) {
-                res.status(401).json({ error: 'invalid_token', error_description: 'Access token inválido ou expirado' });
+                res.status(401).json({ error: 'invalid_token', error_description: 'Invalid or expired access token' });
                 return;
             }
 
-            // Suporta OpenID4VCI Draft 11/13 (proof.jwt) e Draft 14+ (proofs.jwt[0])
+            // Supports OpenID4VCI Draft 11/13 (proof.jwt) and Draft 14+ (proofs.jwt[0])
             const singleProof = req.body?.proof as { proof_type?: string; jwt?: string } | string | undefined;
             const multiProofs = req.body?.proofs as
                 | { jwt?: string[] | string }
@@ -801,10 +801,10 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             }
 
             if (!proofJwt) {
-                console.error('[OPENID4VCI] Payload sem proof reconhecido:', JSON.stringify(req.body));
+                console.error('[OPENID4VCI] Unrecognized proof payload:', JSON.stringify(req.body));
                 res.status(400).json({
                     error: 'invalid_or_missing_proof',
-                    error_description: 'JWT de prova de posse ausente (esperado proof.jwt ou proofs.jwt[0])',
+                    error_description: 'Missing Proof of Possession JWT (expected proof.jwt or proofs.jwt[0])',
                 });
                 return;
             }
@@ -813,7 +813,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             if (proofHeader.typ !== 'openid4vci-proof+jwt') {
                 res.status(400).json({
                     error: 'invalid_proof',
-                    error_description: `typ inválido no proof JWT: '${String(proofHeader.typ)}'`,
+                    error_description: `Invalid proof JWT typ: '${String(proofHeader.typ)}'`,
                 });
                 return;
             }
@@ -822,7 +822,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             if (!allowedProofAlgs.includes(String(proofHeader.alg || ''))) {
                 res.status(400).json({
                     error: 'invalid_proof',
-                    error_description: `Algoritmo não suportado no proof JWT: '${String(proofHeader.alg)}'`,
+                    error_description: `Unsupported proof JWT algorithm: '${String(proofHeader.alg)}'`,
                 });
                 return;
             }
@@ -838,7 +838,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             if (!audMatches) {
                 res.status(400).json({
                     error: 'invalid_proof',
-                    error_description: `aud inválido no proof JWT: esperado '${ISSUER_PUBLIC_URL}', recebido '${String(
+                    error_description: `Invalid proof JWT aud: expected '${ISSUER_PUBLIC_URL}', received '${String(
                         aud
                     )}'`,
                 });
@@ -848,7 +848,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             if (proofPayload.nonce !== tokenSession.cNonce) {
                 res.status(400).json({
                     error: 'invalid_proof',
-                    error_description: 'c_nonce inválido no proof JWT',
+                    error_description: 'Invalid c_nonce in proof JWT',
                     c_nonce: tokenSession.cNonce,
                     c_nonce_expires_in: 300,
                 });
@@ -869,7 +869,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             tokenSession.cNonce = nextNonce;
 
             console.log(
-                `[OPENID4VCI] VC emitida via OpenBao (${issuerIdentity.webDid} -> ${issuerIdentity.did}) para ${tokenSession.student.name}`
+                `[OPENID4VCI] VC signed via OpenBao (${issuerIdentity.webDid} -> ${issuerIdentity.did}) for ${tokenSession.student.name}`
             );
 
             res.status(200).json({
@@ -885,10 +885,10 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         }
     });
 
-    // ---------------- ENDPOINTS LEGADOS (FALLBACK SIMULADOR WEB) ----------------
+    // ---------------- LEGACY ENDPOINTS (BROWSER SIMULATOR FALLBACK) ----------------
     app.get('/api/info', (_req: Request, res: Response) => {
         res.json({
-            role: 'Issuer (Brasil - UFF)',
+            role: 'Issuer (Brazil - UFF)',
             did: issuerIdentity.did,
             webDid: issuerIdentity.webDid,
             publicUrl: ISSUER_PUBLIC_URL,
@@ -903,7 +903,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
         try {
             const authHeader = req.headers.authorization || '';
             if (!authHeader.startsWith('Bearer ')) {
-                res.status(401).json({ error: 'Bearer Token do Keycloak obrigatório.' });
+                res.status(401).json({ error: 'Keycloak Bearer Token is required.' });
                 return;
             }
 
@@ -918,7 +918,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
                 university?: string;
             };
             if (!holderDid || !course) {
-                res.status(400).json({ error: 'holderDid e course são obrigatórios' });
+                res.status(400).json({ error: 'holderDid and course are required' });
                 return;
             }
 
@@ -965,13 +965,13 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
             issuerIdentity.did,
             'reason=institutional_revocation'
         );
-        console.log(`[BRASIL - EMISSOR] ATENÇÃO: DID ${issuerIdentity.did} revogado no Fabric!`);
-        res.json({ message: 'DID do Emissor revogado no Hyperledger Fabric', resolution: data });
+        console.log(`[BRAZIL - ISSUER] WARNING: DID ${issuerIdentity.did} revoked on Hyperledger Fabric!`);
+        res.json({ message: 'Issuer institutional DID revoked on Hyperledger Fabric', resolution: data });
     });
 
     app.listen(ISSUER_PORT, () => {
         console.log(
-            `[BRASIL - EMISSOR] Ativo em http://localhost:${ISSUER_PORT} (Bridge: ${issuerIdentity.webDid} -> ${issuerIdentity.did})`
+            `[BRAZIL - ISSUER] Listening on http://localhost:${ISSUER_PORT} (Bridge: ${issuerIdentity.webDid} -> ${issuerIdentity.did})`
         );
     });
 
@@ -979,7 +979,7 @@ async function startBrazilIssuer(): Promise<IssuerIdentity> {
 }
 
 /**
- * Extrai o JWT da VP a partir do vp_token (suporta mapa JSON do DCQL OpenID4VP 1.0 e string/array legados)
+ * Extracts the inner VP/VC JWT from vp_token (supports OpenID4VP 1.0 DCQL JSON map and legacy string/array)
  */
 function extractVpJwtFromVpToken(rawVpToken: unknown): string {
     if (!rawVpToken) return '';
@@ -1011,7 +1011,7 @@ function extractVpJwtFromVpToken(rawVpToken: unknown): string {
 }
 
 // ============================================================================
-// 2. AGENTE VERIFICADOR ITÁLIA (:4002) — OpenID4VP 1.0 (DCQL + JAR + direct_post)
+// 2. ITALY VERIFIER AGENT (:4002) — OpenID4VP 1.0 (DCQL + JAR + direct_post)
 // ============================================================================
 function startItalyVerifier(): void {
     const vpSessions = new Map<string, VpSession>();
@@ -1031,7 +1031,7 @@ function startItalyVerifier(): void {
             ? `${vpClientIdPrefix}${verifierWebDid}`
             : `redirect_uri:${getResponseUri()}`;
 
-    // DID Document W3C did:web do Verificador Italiano para autenticar o Request Object (JAR)
+    // W3C did:web Document for the Italian Verifier to authenticate signed JAR Request Objects
     app.get('/.well-known/did.json', (_req: Request, res: Response) => {
         const keyId = `${verifierWebDid}#key-1`;
         res.json({
@@ -1053,7 +1053,7 @@ function startItalyVerifier(): void {
         });
     });
 
-    // ---------------- CRIA SESSÃO OPENID4VP 1.0 + QR CODE ----------------
+    // ---------------- CREATE OPENID4VP 1.0 SESSION + QR CODE ----------------
     app.post('/vp/request', async (_req: Request, res: Response) => {
         try {
             const sessionId = crypto.randomUUID();
@@ -1082,7 +1082,7 @@ function startItalyVerifier(): void {
                 width: 300,
             });
 
-            console.log(`[OPENID4VP 1.0] Nova sessão DCQL criada: ${sessionId} (client_id=${clientId})`);
+            console.log(`[OPENID4VP 1.0] Created DCQL session: ${sessionId} (client_id=${clientId})`);
 
             res.status(201).json({
                 sessionId,
@@ -1099,13 +1099,13 @@ function startItalyVerifier(): void {
         }
     });
 
-    // ---------------- RETORNA REQUEST OBJECT ASSINADO (OpenID4VP 1.0 + DCQL) ----------------
+    // ---------------- RETURN SIGNED REQUEST OBJECT (OpenID4VP 1.0 + DCQL) ----------------
     app.all('/vp/request-object/:sessionId', (req: Request, res: Response) => {
         const sessionId = String(req.params.sessionId || '');
         const session = vpSessions.get(sessionId);
 
         if (!session || session.expiresAt < Date.now()) {
-            res.status(404).json({ error: 'Sessão OpenID4VP não encontrada ou expirada' });
+            res.status(404).json({ error: 'OpenID4VP session not found or expired' });
             return;
         }
 
@@ -1125,7 +1125,7 @@ function startItalyVerifier(): void {
             nonce: session.nonce,
             state: session.state,
             client_metadata: {
-                client_name: 'Università Partner (Itália - Org2MSP)',
+                client_name: 'Università Partner (Italy - Org2MSP)',
                 vp_formats_supported: {
                     jwt_vc_json: {
                         alg_values: ['ES256', 'EdDSA', 'ES256K'],
@@ -1155,7 +1155,7 @@ function startItalyVerifier(): void {
             },
         };
 
-        console.log(`[OPENID4VP 1.0] Carteira mobile baixou Request Object DCQL da sessão ${sessionId}`);
+        console.log(`[OPENID4VP 1.0] Mobile wallet fetched DCQL Request Object for session ${sessionId}`);
 
         if (useSignedDidWebJar) {
             const signedRequestJwt = signJwtEdDsa(
@@ -1171,7 +1171,7 @@ function startItalyVerifier(): void {
         res.status(200).json(authorizationRequest);
     });
 
-    // ---------------- RECEBE APRESENTAÇÃO DCQL DA CARTEIRA (DIRECT POST) ----------------
+    // ---------------- RECEIVE WALLET DCQL PRESENTATION (DIRECT POST) ----------------
     app.post('/vp/direct_post', async (req: Request, res: Response) => {
         const state = String(req.body?.state || '');
         const rawVpToken = req.body?.vp_token;
@@ -1182,7 +1182,7 @@ function startItalyVerifier(): void {
 
         const session = Array.from(vpSessions.values()).find((s) => s.state === state);
         if (!session) {
-            res.status(400).json({ error: 'invalid_request', error_description: 'Parâmetro state desconhecido' });
+            res.status(400).json({ error: 'invalid_request', error_description: 'Unknown state parameter' });
             return;
         }
 
@@ -1193,8 +1193,8 @@ function startItalyVerifier(): void {
 
             const vpJwt = extractVpJwtFromVpToken(rawVpToken);
             if (!vpJwt) {
-                console.error('[OPENID4VP] Payload recebido sem JWT reconhecido:', JSON.stringify(req.body));
-                throw new Error('vp_token ausente ou em formato não suportado');
+                console.error('[OPENID4VP] Unrecognized vp_token payload:', JSON.stringify(req.body));
+                throw new Error('Missing or unsupported vp_token format');
             }
 
             const verificationResult = await verifyAcademicVpJwt(vpJwt, session.nonce, 'openid4vp');
@@ -1203,7 +1203,7 @@ function startItalyVerifier(): void {
             session.result = verificationResult;
 
             console.log(
-                `[OPENID4VP 1.0] Apresentação validada na Itália! Sessão ${session.sessionId} (holder=${verificationResult.holderDid})`
+                `[OPENID4VP 1.0] Presentation verified in Italy! Session ${session.sessionId} (holder=${verificationResult.holderDid})`
             );
 
             res.status(200).json({});
@@ -1211,16 +1211,16 @@ function startItalyVerifier(): void {
             const msg = error instanceof Error ? error.message : String(error);
             session.status = 'rejected';
             session.error = msg;
-            console.error(`[OPENID4VP REJECTED] Sessão ${session.sessionId}: ${msg}`);
+            console.error(`[OPENID4VP REJECTED] Session ${session.sessionId}: ${msg}`);
             res.status(400).json({ error: 'access_denied', error_description: msg });
         }
     });
 
-    // ---------------- POLLING DE STATUS PELO FRONTEND ----------------
+    // ---------------- FRONTEND STATUS POLLING ----------------
     app.get('/vp/status/:sessionId', (req: Request, res: Response) => {
         const session = vpSessions.get(String(req.params.sessionId || ''));
         if (!session) {
-            res.status(404).json({ error: 'Sessão não encontrada' });
+            res.status(404).json({ error: 'Session not found' });
             return;
         }
 
@@ -1232,12 +1232,12 @@ function startItalyVerifier(): void {
         });
     });
 
-    // ---------------- ENDPOINT LEGADO (FALLBACK SIMULADOR WEB) ----------------
+    // ---------------- LEGACY ENDPOINT (BROWSER SIMULATOR FALLBACK) ----------------
     app.post('/api/verify', async (req: Request, res: Response) => {
         try {
             const { vpJwt } = req.body as { vpJwt?: string };
             if (!vpJwt) {
-                res.status(400).json({ error: 'Apresentação Verificável (vpJwt) ausente' });
+                res.status(400).json({ error: 'Missing Verifiable Presentation (vpJwt)' });
                 return;
             }
 
@@ -1254,13 +1254,13 @@ function startItalyVerifier(): void {
 
     app.listen(VERIFIER_PORT, () => {
         console.log(
-            `[ITÁLIA - VERIFICADOR] Ativo em http://localhost:${VERIFIER_PORT} (OpenID4VP 1.0 DID: ${verifierWebDid})`
+            `[ITALY - VERIFIER] Listening on http://localhost:${VERIFIER_PORT} (OpenID4VP 1.0 DID: ${verifierWebDid})`
         );
     });
 }
 
 // ============================================================================
-// 3. PORTAL ACADÊMICO DUAL-MODE + SIMULADOR FALLBACK (:4000)
+// 3. DUAL-MODE ACADEMIC PORTAL + SIMULATOR FALLBACK (:4000)
 // ============================================================================
 function startDigitalWallet(): void {
     const app = express();
@@ -1287,7 +1287,7 @@ function startDigitalWallet(): void {
         try {
             const code = String(req.query.code || '');
             if (!code) {
-                res.status(400).send('Código de autorização OIDC ausente.');
+                res.status(400).send('Missing OIDC authorization code.');
                 return;
             }
 
@@ -1311,7 +1311,7 @@ function startDigitalWallet(): void {
             };
 
             if (!tokenResp.ok || !tokenData.access_token) {
-                res.status(400).send(`Erro na troca de código OIDC: ${tokenData.error_description || 'falha'}`);
+                res.status(400).send(`OIDC code exchange failed: ${tokenData.error_description || 'unknown error'}`);
                 return;
             }
 
@@ -1320,18 +1320,18 @@ function startDigitalWallet(): void {
                 accessToken: tokenData.access_token,
                 user: {
                     sub: String(payload.sub || ''),
-                    name: String(payload.name || payload.preferred_username || 'Usuário'),
+                    name: String(payload.name || payload.preferred_username || 'User'),
                     username: String(payload.preferred_username || ''),
                     email: String(payload.email || ''),
                 },
             };
 
             console.log(
-                `[PORTAL WEB - OIDC] Usuário autenticado via Keycloak: ${oidcSession.user.name} (${oidcSession.user.username})`
+                `[WEB PORTAL - OIDC] User authenticated via Keycloak: ${oidcSession.user.name} (${oidcSession.user.username})`
             );
             res.redirect('/');
         } catch (err) {
-            res.status(500).send(`Erro no callback OIDC: ${String(err)}`);
+            res.status(500).send(`OIDC callback error: ${String(err)}`);
         }
     });
 
@@ -1349,7 +1349,7 @@ function startDigitalWallet(): void {
             const resp = await fetch(`http://localhost:${ISSUER_PORT}/api/info`);
             issuerInfo = (await resp.json()) as Record<string, unknown>;
         } catch {
-            issuerInfo = { error: 'Emissor offline' };
+            issuerInfo = { error: 'Issuer offline' };
         }
 
         res.json({
@@ -1370,7 +1370,7 @@ function startDigitalWallet(): void {
     app.post('/portal/vci-offer', async (req: Request, res: Response) => {
         try {
             if (!oidcSession) {
-                res.status(401).json({ error: 'Faça login no Keycloak (UFF) antes de gerar o QR Code OpenID4VCI.' });
+                res.status(401).json({ error: 'Please sign in via Keycloak (UFF) before generating an OpenID4VCI QR Code.' });
                 return;
             }
 
@@ -1444,7 +1444,7 @@ function startDigitalWallet(): void {
         try {
             if (!oidcSession) {
                 res.status(401).json({
-                    error: 'Faça login via Keycloak (UFF) antes de solicitar a emissão da credencial.',
+                    error: 'Please sign in via Keycloak (UFF) before requesting credential issuance.',
                 });
                 return;
             }
@@ -1497,7 +1497,7 @@ function startDigitalWallet(): void {
             const cred = walletCredentials.find((c) => c.id === credentialId) || walletCredentials[0];
 
             if (!cred) {
-                res.status(400).json({ error: 'Nenhuma credencial armazenada no simulador para apresentar' });
+                res.status(400).json({ error: 'No credential stored in simulator wallet to present' });
                 return;
             }
 
@@ -1546,7 +1546,7 @@ function startDigitalWallet(): void {
 
     app.listen(WALLET_PORT, () => {
         console.log(`\n====================================================================`);
-        console.log(`[PORTAL ACADÊMICO & SIMULADOR] http://localhost:${WALLET_PORT}`);
+        console.log(`[ACADEMIC PORTAL & SIMULATOR] http://localhost:${WALLET_PORT}`);
         console.log(` - ISSUER_PUBLIC_URL:   ${ISSUER_PUBLIC_URL}`);
         console.log(` - VERIFIER_PUBLIC_URL: ${VERIFIER_PUBLIC_URL}`);
         console.log(`====================================================================\n`);
@@ -1560,6 +1560,6 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch((err) => {
-    console.error('Erro fatal ao iniciar o Testbed SSI:', err);
+    console.error('Fatal error starting SSI Testbed:', err);
     process.exit(1);
 });

@@ -15,12 +15,12 @@ type AuditLogContract struct {
 type AuditLog struct {
 	LogID       string `json:"logId"`
 	TxID        string `json:"txId"`
-	EventType   string `json:"eventType"`   // CREDENTIAL_ISSUED, CREDENTIAL_VERIFIED, VERIFICATION_REJECTED
-	ActorMSP    string `json:"actorMSP"`    // Org1MSP (Brasil) ou Org2MSP (Itália)
-	IssuerDID   string `json:"issuerDid"`   // DID da instituição emissora
-	PayloadHash string `json:"payloadHash"` // SHA-256 da VC ou VP (sem PII)
-	Metadata    string `json:"metadata"`    // Metadados técnicos não sensíveis
-	Timestamp   string `json:"timestamp"`   // Timestamp determinístico do bloco
+	EventType   string `json:"eventType"`   // CREDENTIAL_ISSUED, CREDENTIAL_VERIFIED, VERIFICATION_REJECTED, DID_DEACTIVATED
+	ActorMSP    string `json:"actorMSP"`    // Org1MSP (Brazil) or Org2MSP (Italy)
+	IssuerDID   string `json:"issuerDid"`   // Issuing institution DID
+	PayloadHash string `json:"payloadHash"` // SHA-256 hash of VC or VP (zero PII)
+	Metadata    string `json:"metadata"`    // Non-sensitive technical metadata
+	Timestamp   string `json:"timestamp"`   // Deterministic block timestamp
 }
 
 func (c *AuditLogContract) RecordLog(
@@ -32,26 +32,26 @@ func (c *AuditLogContract) RecordLog(
 	metadata string,
 ) error {
 	if logID == "" || eventType == "" || payloadHash == "" {
-		return fmt.Errorf("logId, eventType e payloadHash são obrigatórios")
+		return fmt.Errorf("logId, eventType, and payloadHash are required")
 	}
 
 	key := "LOG~" + logID
 	existing, err := ctx.GetStub().GetState(key)
 	if err != nil {
-		return fmt.Errorf("erro ao consultar estado do ledger: %v", err)
+		return fmt.Errorf("failed to query ledger state: %v", err)
 	}
 	if existing != nil {
-		return fmt.Errorf("acesso negado: log %s já existe e é imutável", logID)
+		return fmt.Errorf("access denied: audit log %s already exists and is immutable", logID)
 	}
 
 	actorMSP, err := ctx.GetClientIdentity().GetMSPID()
 	if err != nil {
-		return fmt.Errorf("erro ao obter MSPID do chamador: %v", err)
+		return fmt.Errorf("failed to retrieve caller MSPID: %v", err)
 	}
 
 	txTimestamp, err := ctx.GetStub().GetTxTimestamp()
 	if err != nil {
-		return fmt.Errorf("erro ao obter timestamp da transação: %v", err)
+		return fmt.Errorf("failed to retrieve transaction timestamp: %v", err)
 	}
 	isoTime := time.Unix(txTimestamp.Seconds, int64(txTimestamp.Nanos)).UTC().Format(time.RFC3339)
 
@@ -68,7 +68,7 @@ func (c *AuditLogContract) RecordLog(
 
 	entryBytes, err := json.Marshal(entry)
 	if err != nil {
-		return fmt.Errorf("erro ao serializar log de auditoria: %v", err)
+		return fmt.Errorf("failed to serialize audit log: %v", err)
 	}
 
 	return ctx.GetStub().PutState(key, entryBytes)
@@ -77,7 +77,7 @@ func (c *AuditLogContract) RecordLog(
 func (c *AuditLogContract) GetAllLogs(ctx contractapi.TransactionContextInterface) ([]*AuditLog, error) {
 	resultsIterator, err := ctx.GetStub().GetStateByRange("LOG~", "LOG~\x7f")
 	if err != nil {
-		return nil, fmt.Errorf("erro ao listar logs: %v", err)
+		return nil, fmt.Errorf("failed to list audit logs: %v", err)
 	}
 	defer resultsIterator.Close()
 
@@ -101,10 +101,10 @@ func (c *AuditLogContract) GetAllLogs(ctx contractapi.TransactionContextInterfac
 func main() {
 	chaincode, err := contractapi.NewChaincode(&AuditLogContract{})
 	if err != nil {
-		panic(fmt.Sprintf("erro ao criar chaincode auditlogs: %v", err))
+		panic(fmt.Sprintf("failed to create auditlogs chaincode: %v", err))
 	}
 
 	if err := chaincode.Start(); err != nil {
-		panic(fmt.Sprintf("erro ao iniciar chaincode auditlogs: %v", err))
+		panic(fmt.Sprintf("failed to start auditlogs chaincode: %v", err))
 	}
 }

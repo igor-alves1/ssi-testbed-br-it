@@ -50,28 +50,28 @@ extract_tunnel_url() {
 
 if [ "$APP_ONLY" = false ]; then
   if [ ! -d "$TEST_NETWORK_DIR" ]; then
-    echo "Erro: Diretório test-network não encontrado em $TEST_NETWORK_DIR"
-    echo "Defina FABRIC_SAMPLES_DIR apontando para sua instalação do fabric-samples."
+    echo "Error: test-network directory not found at $TEST_NETWORK_DIR"
+    echo "Set FABRIC_SAMPLES_DIR pointing to your fabric-samples installation."
     exit 1
   fi
 
-  echo "=== [0/7] Limpando processos Node.js e túneis anteriores ==="
+  echo "=== [0/7] Cleaning up previous Node.js processes and HTTPS tunnels ==="
   for svc in ssi-app vdr-brasil vdr-italia tunnel-issuer tunnel-verifier; do
     stop_pidfile "$svc"
   done
   pkill -f "cloudflared tunnel.*localhost:400[12]" 2>/dev/null || true
   fuser -k 3001/tcp 3002/tcp 4000/tcp 4001/tcp 4002/tcp 2>/dev/null || true
 
-  echo "=== [1/7] Subindo rede Hyperledger Fabric (Org1 Brasil & Org2 Itália) ==="
+  echo "=== [1/7] Starting Hyperledger Fabric network (Org1 Brazil & Org2 Italy) ==="
   cd "$TEST_NETWORK_DIR"
   ./network.sh down
   ./network.sh up createChannel -ca
 
-  echo "=== [2/7] Implantando chaincodes 'didregistry' e 'auditlogs' ==="
+  echo "=== [2/7] Deploying chaincodes 'didregistry' and 'auditlogs' ==="
   ./network.sh deployCC -ccn didregistry -ccp "$ROOT_DIR/did-registry-cc" -ccl go
   ./network.sh deployCC -ccn auditlogs -ccp "$ROOT_DIR/audit-logs-cc" -ccl go
 
-  echo "=== [3/7] Subindo Keycloak OIDC e OpenBao KMS ==="
+  echo "=== [3/7] Starting Keycloak OIDC and OpenBao KMS ==="
   cd "$ROOT_DIR/keycloak-oidc"
   docker rm -f keycloak-ssi 2>/dev/null || true
   docker compose down -v 2>/dev/null || true
@@ -82,10 +82,10 @@ if [ "$APP_ONLY" = false ]; then
   docker compose down -v 2>/dev/null || true
   docker compose up -d
 
-  echo "Aguardando OpenBao (:8200)..."
+  echo "Waiting for OpenBao (:8200)..."
   until curl -sf http://localhost:8200/v1/sys/health > /dev/null; do sleep 1; done
 
-  echo "=== [4/7] Configurando motor Transit e chave Ed25519 no OpenBao ==="
+  echo "=== [4/7] Provisioning Transit engine and Ed25519 key in OpenBao ==="
   curl -sf -X POST "http://localhost:8200/v1/sys/mounts/transit" \
     -H "X-Vault-Token: openbao-root-ssi" \
     -H "Content-Type: application/json" \
@@ -96,10 +96,10 @@ if [ "$APP_ONLY" = false ]; then
     -H "Content-Type: application/json" \
     -d '{"type": "ed25519"}' > /dev/null
 
-  echo "Aguardando importação do Realm 'testbed-br-it' no Keycloak (:8080)..."
+  echo "Waiting for Keycloak Realm 'testbed-br-it' import (:8080)..."
   until curl -sf http://localhost:8080/auth/realms/testbed-br-it > /dev/null; do sleep 2; done
 
-  echo "=== [5/7] Compilando e iniciando VDR & Audit Gateways (:3001 e :3002) ==="
+  echo "=== [5/7] Building and starting VDR & Audit Gateways (:3001 and :3002) ==="
   cd "$ROOT_DIR/did-vdr-gateway"
   npm install --silent
   npm run build
@@ -112,11 +112,11 @@ if [ "$APP_ONLY" = false ]; then
     node dist/app.js > "$LOG_DIR/vdr-italia.log" 2>&1 &
   echo $! > "$PID_DIR/vdr-italia.pid"
 
-  echo "Validando conexão gRPC/TLS dos VDR Gateways com o Fabric..."
+  echo "Verifying VDR Gateway gRPC/TLS connectivity with Hyperledger Fabric..."
   until curl -sf http://localhost:3001/1.0/audit-logs > /dev/null; do sleep 1; done
   until curl -sf http://localhost:3002/1.0/audit-logs > /dev/null; do sleep 1; done
 else
-  echo "=== [Modo --app-only] Reiniciando apenas túneis HTTPS e ssi-testbed-app ==="
+  echo "=== [--app-only Mode] Restarting HTTPS tunnels and ssi-testbed-app only ==="
   for svc in ssi-app tunnel-issuer tunnel-verifier; do
     stop_pidfile "$svc"
   done
@@ -127,7 +127,7 @@ fi
 ISSUER_PUBLIC_URL="http://localhost:4001"
 VERIFIER_PUBLIC_URL="http://localhost:4002"
 
-echo "=== [6/7] Configurando túneis HTTPS públicos (OpenID4VCI & OpenID4VP) ==="
+echo "=== [6/7] Opening public HTTPS tunnels (OpenID4VCI & OpenID4VP) ==="
 if [ "$ENABLE_TUNNELS" = true ] && command -v cloudflared >/dev/null 2>&1; then
   rm -f "$LOG_DIR/tunnel-issuer.log" "$LOG_DIR/tunnel-verifier.log"
 
@@ -137,22 +137,22 @@ if [ "$ENABLE_TUNNELS" = true ] && command -v cloudflared >/dev/null 2>&1; then
   cloudflared tunnel --no-autoupdate --url http://localhost:4002 > "$LOG_DIR/tunnel-verifier.log" 2>&1 &
   echo $! > "$PID_DIR/tunnel-verifier.pid"
 
-  echo "Aguardando alocação das URLs HTTPS na Cloudflare..."
+  echo "Waiting for Cloudflare HTTPS tunnel URL allocation..."
   ISSUER_PUBLIC_URL="$(extract_tunnel_url "$LOG_DIR/tunnel-issuer.log")" || {
-    echo "Erro: Falha ao obter URL do túnel do Emissor (:4001). Verifique $LOG_DIR/tunnel-issuer.log"
+    echo "Error: Failed to allocate Issuer (:4001) tunnel URL. Check $LOG_DIR/tunnel-issuer.log"
     exit 1
   }
   VERIFIER_PUBLIC_URL="$(extract_tunnel_url "$LOG_DIR/tunnel-verifier.log")" || {
-    echo "Erro: Falha ao obter URL do túnel do Verificador (:4002). Verifique $LOG_DIR/tunnel-verifier.log"
+    echo "Error: Failed to allocate Verifier (:4002) tunnel URL. Check $LOG_DIR/tunnel-verifier.log"
     exit 1
   }
-  echo " - Túnel Emissor (BR):     $ISSUER_PUBLIC_URL"
-  echo " - Túnel Verificador (IT): $VERIFIER_PUBLIC_URL"
+  echo " - Issuer Tunnel (BR):   $ISSUER_PUBLIC_URL"
+  echo " - Verifier Tunnel (IT): $VERIFIER_PUBLIC_URL"
 else
-  echo "Aviso: 'cloudflared' não encontrado ou desativado (--no-tunnels). Usando localhost."
+  echo "Notice: 'cloudflared' not installed or disabled (--no-tunnels). Falling back to localhost."
 fi
 
-echo "=== [7/7] Compilando e iniciando Agentes SSI e Portal Dual-Mode (:4000) ==="
+echo "=== [7/7] Building and starting SSI Agents & Dual-Mode Portal (:4000) ==="
 cd "$ROOT_DIR/ssi-testbed-app"
 npm install --silent
 npx tsc
@@ -167,11 +167,11 @@ until curl -sf http://localhost:4000/wallet/state > /dev/null; do sleep 1; done
 
 echo ""
 echo "=========================================================================="
-echo " Testbed SSI Brasil-Itália ativo e pronto para demonstração!"
-echo " - Portal Acadêmico Web:   http://localhost:4000"
-echo " - Emissor Público (UFF):  $ISSUER_PUBLIC_URL"
-echo " - Verificador (Itália):   $VERIFIER_PUBLIC_URL"
-echo " - Keycloak Admin:         http://localhost:8080/auth (admin / admin)"
-echo " - Aluno de Teste UFF:     20261042 / uff123"
-echo " - Logs em tempo real:     tail -f $LOG_DIR/ssi-app.log"
+echo " Binational SSI Testbed (Brazil <-> Italy) is LIVE and ready!"
+echo " - Dual-Mode Web Portal:   http://localhost:4000"
+echo " - Public Issuer (UFF):    $ISSUER_PUBLIC_URL"
+echo " - Public Verifier (IT):   $VERIFIER_PUBLIC_URL"
+echo " - Keycloak Admin Console: http://localhost:8080/auth (admin / admin)"
+echo " - UFF Test Student Login: 20261042 / uff123"
+echo " - Live Protocol Logs:     tail -f $LOG_DIR/ssi-app.log"
 echo "=========================================================================="

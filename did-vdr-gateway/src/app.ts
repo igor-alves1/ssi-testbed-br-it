@@ -32,7 +32,7 @@ async function getFirstFileInDir(dirPath: string): Promise<string> {
     const files = await fs.readdir(dirPath);
     const firstFile = files[0];
     if (!firstFile) {
-        throw new Error(`Nenhum arquivo encontrado em: ${dirPath}`);
+        throw new Error(`No file found in directory: ${dirPath}`);
     }
     return path.join(dirPath, firstFile);
 }
@@ -40,7 +40,7 @@ async function getFirstFileInDir(dirPath: string): Promise<string> {
 function getDidParam(req: Request): string {
     const did = req.params.did;
     if (typeof did !== 'string' || !did.trim()) {
-        throw new Error('Parâmetro did inválido ou ausente');
+        throw new Error('Missing or invalid did parameter');
     }
     return did;
 }
@@ -88,11 +88,12 @@ async function initFabricContracts(): Promise<{
 function extractChaincodeError(error: unknown): { status: number; message: string } {
     const errObj = error as { message?: string; details?: Array<{ message?: string }> };
     const detailMsg = errObj.details?.[0]?.message || errObj.message || String(error);
+    const lower = detailMsg.toLowerCase();
 
-    if (detailMsg.includes('não encontrado')) {
+    if (lower.includes('not found') || lower.includes('não encontrado')) {
         return { status: 404, message: detailMsg };
     }
-    if (detailMsg.includes('acesso negado')) {
+    if (lower.includes('access denied') || lower.includes('acesso negado')) {
         return { status: 403, message: detailMsg };
     }
     return { status: 400, message: detailMsg };
@@ -103,12 +104,12 @@ async function main(): Promise<void> {
     const app = express();
     app.use(express.json());
 
-    // ================= ROTAS DO REGISTRO DE DIDs (didregistry) =================
+    // ================= DID REGISTRY ROUTES (didregistry) =================
     app.post('/1.0/identifiers', async (req: Request, res: Response) => {
         try {
             const { id, publicKeyJwk, serviceEndpoint } = req.body;
             if (!id || !publicKeyJwk || !serviceEndpoint) {
-                res.status(400).json({ error: 'Campos id, publicKeyJwk e serviceEndpoint são obrigatórios' });
+                res.status(400).json({ error: 'Fields id, publicKeyJwk, and serviceEndpoint are required' });
                 return;
             }
             const jwkString = typeof publicKeyJwk === 'string' ? publicKeyJwk : JSON.stringify(publicKeyJwk);
@@ -175,12 +176,12 @@ async function main(): Promise<void> {
         }
     });
 
-    // ================= ROTAS DE LOGS IMUTÁVEIS (auditlogs) =================
+    // ================= IMMUTABLE AUDIT LOG ROUTES (auditlogs) =================
     app.post('/1.0/audit-logs', async (req: Request, res: Response) => {
         try {
             const { logId, eventType, issuerDid, payloadHash, metadata } = req.body;
             if (!logId || !eventType || !payloadHash) {
-                res.status(400).json({ error: 'Campos logId, eventType e payloadHash são obrigatórios' });
+                res.status(400).json({ error: 'Fields logId, eventType, and payloadHash are required' });
                 return;
             }
 
@@ -216,7 +217,7 @@ async function main(): Promise<void> {
     });
 
     const server = app.listen(PORT, () => {
-        console.log(`[VDR & Audit Gateway - ${MSP_ID}] Rodando em http://localhost:${PORT} -> Peer ${PEER_ENDPOINT}`);
+        console.log(`[VDR & Audit Gateway - ${MSP_ID}] Listening on http://localhost:${PORT} -> Peer ${PEER_ENDPOINT}`);
     });
 
     process.on('SIGINT', () => {
@@ -227,6 +228,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-    console.error('Falha ao iniciar o Gateway:', error);
+    console.error('Failed to start VDR Gateway:', error);
     process.exit(1);
 });

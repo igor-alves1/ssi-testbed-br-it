@@ -1,41 +1,41 @@
-# Testbed SSI Binacional: Brasil (UFF) ↔ Itália
+# Binational SSI Testbed: Brazil (UFF) ↔ Italy
 
-Implementação de referência de um *testbed* de Identidade Autossoberana (*Self-Sovereign Identity* — SSI) para interoperabilidade acadêmica transfronteiriça entre o **Brasil (Universidade Federal Fluminense — UFF)** e a **Itália**, baseado na arquitetura **PIDDF** (*Plataforma de Identidades Digitais Distribuídas com Autenticação Federada*).
+Reference implementation of a Self-Sovereign Identity (**SSI**) testbed for cross-border academic interoperability between **Brazil (Universidade Federal Fluminense — UFF)** and **Italy**, built on the **PIDDF** architecture (*Distributed Digital Identity Platform with Federated Authentication*).
 
-O projeto combina governança descentralizada em **Hyperledger Fabric** e custódia institucional de chaves em **OpenBao KMS** com suporte nativo a **carteiras digitais móveis reais** (como **Sphereon Wallet** e **Altme**) por meio dos protocolos abertos **OpenID4VCI** e **OpenID4VP 1.0 (DCQL)**, integrados à federação **OpenID Connect (Keycloak)**.
+This project combines decentralized institutional governance on **Hyperledger Fabric** and non-exportable key custody in **OpenBao KMS** with native support for **real-world mobile digital wallets** (such as **Sphereon Wallet** and **Altme**) via **OpenID4VCI** and **OpenID4VP 1.0 (DCQL)**, bridged seamlessly into **OpenID Connect (Keycloak)**.
 
 ---
 
-## Arquitetura do Sistema
+## System Architecture
 
 ```text
 +----------------------------------+         HTTPS (Cloudflare Tunnels)
-|   Carteira Mobile (Smartphone)   | <========================================+
+|   Mobile Wallet (Smartphone)     | <========================================+
 |   Sphereon Wallet / Altme        |   • OpenID4VCI (Pre-Authorized Code)     |
-|   Chaves Locais (ES256 / EdDSA)  |   • OpenID4VP 1.0 (DCQL + JAR + Post)    |
-|   DID Privado (did:key / Off-Ch) |   • Resolução W3C (/.well-known/did.json)|
+|   Local Keys (ES256 / EdDSA)     |   • OpenID4VP 1.0 (DCQL + JAR + Post)    |
+|   Private DID (did:key / Off-Ch) |   • W3C Resolution (/.well-known/did.json)|
 +----------------------------------+                                          |
                                                                               |
 +-----------------------+    OIDC (Auth Code)    +-------------------------+  |
-|   Keycloak OIDC       | <--------------------> |  Portal Dual-Mode Web   |  |
+|   Keycloak OIDC       | <--------------------> |  Dual-Mode Web Portal   |  |
 |   (:8080/auth)        |                        |  (:4000)                |  |
-|   Realm testbed-br-it |                        |  • Portal idUFF (BR)    |  |
-+-----------------------+                        |  • Portal Parceiro (IT) |  |
-           ^                                     |  • Simulador Fallback   |  |
-           | Validação JWKS (RS256)              +-------------------------+  |
-           | & Emissão JWT Federado                           |               |
+|   Realm testbed-br-it |                        |  • idUFF Portal (BR)    |  |
++-----------------------+                        |  • Partner Portal (IT)  |  |
+           ^                                     |  • Browser Simulator    |  |
+           | JWKS Validation (RS256)             +-------------------------+  |
+           | & Federated JWT Minting                          |               |
 +--------------------------------------------------------------------------+  |
-|                      Agentes SSI (ssi-testbed-app)                       |  |
-|   [ Emissor Brasil - UFF (:4001) ]    [ Verificador Itália (:4002) ]     |<-+
-|   Ponte W3C did:web <-> did:fabric    JAR Assinado + Motor DCQL          |
+|                      SSI Agents (ssi-testbed-app)                        |  |
+|   [ Brazil Issuer - UFF (:4001) ]     [ Italy Verifier (:4002) ]         |<-+
+|   W3C did:web <-> did:fabric Bridge   Signed JAR + DCQL Query Engine     |
 +--------------------------------------------------------------------------+
            |                                          |
-           | Assinatura Ed25519 (Transit)             | HTTP / REST
+           | Ed25519 Signing (Transit)                | HTTP / REST
            v                                          v
 +------------------------+              +----------------------------------+
 |  OpenBao KMS (:8200)   |              |  VDR & Audit Gateways            |
-|  Chave Não-Exportável  |              |  • :3001 -> Org1MSP (Brasil)     |
-|  (uff-issuer-key)      |              |  • :3002 -> Org2MSP (Itália)     |
+|  Non-Exportable Key    |              |  • :3001 -> Org1MSP (Brazil)     |
+|  (uff-issuer-key)      |              |  • :3002 -> Org2MSP (Italy)      |
 +------------------------+              |  Fabric Gateway SDK (gRPC / TLS) |
                                         +----------------------------------+
                                                    |              |
@@ -44,184 +44,184 @@ O projeto combina governança descentralizada em **Hyperledger Fabric** e custó
                                         |   Hyperledger Fabric (mychannel) |
                                         |   peer0.org1 (BR) <> peer0.org2  |
                                         |   • didregistry (DIDs + MSP Gov) |
-                                        |   • auditlogs   (Hashes SHA-256) |
+                                        |   • auditlogs   (SHA-256 Hashes) |
                                         +----------------------------------+
 ```
 
-### Padrões Abertos e Diferenciais Técnicos
+### Open Standards & Key Engineering Highlights
 
-* **W3C DID Core v1.0 & Ponte `did:web` ↔ `did:fabric`:** As chaves institucionais da UFF são ancoradas e governadas *on-chain* no Hyperledger Fabric (`did:fabric:br:uff-reitoria-...`) e expostas dinamicamente em `/.well-known/did.json` (`alsoKnownAs` + `vc.evidence`) para resolução nativa por carteiras móveis de mercado, refletindo revogações do ledger em tempo real (`HTTP 410 Gone`).
-* **W3C Verifiable Credentials (`jwt_vc_json`):** Credenciais `AcademicAffiliationCredential` assinadas em `EdDSA` (`Ed25519`) dentro do cofre **OpenBao KMS** (a chave privada institucional nunca sai do KMS), com *Cryptographic Holder Binding* (`sub` + claim `cnf` RFC 7800).
-* **OpenID4VCI (Pre-Authorized Code Flow):** Compatibilidade híbrida (Drafts 11, 13 e 14+), validando provas de posse (`openid4vci-proof+jwt`) em curvas nativas de smartphones (`ES256` / P-256, `EdDSA` / Ed25519 e `ES256K`) e multicodecs `did:key` (`jwk_jcs-pub` / EBSI `z2dm...`, `z6Mk...`, `zDn...`) e `did:jwk`.
-* **OpenID4VP 1.0 Final (`direct_post` + `DCQL` + `JAR`):** Solicitações de apresentação assinadas (`application/oauth-authz-req+jwt`) utilizando **DCQL (*Digital Credentials Query Language*)**, validação descentralizada no nó italiano do Fabric (`Org2MSP`) sem contato com servidores da UFF e emissão de token JWT federado no **Keycloak**.
-* **Privacidade por Design (LGPD / GDPR):** Nenhum dado pessoal (PII) ou identificador de aluno (`did:key`) é gravado na blockchain. O chaincode `auditlogs` opera em modo *append-only* registrando exclusivamente hashes irreversíveis `SHA-256` e metadados de jurisdição (`Org1MSP` / `Org2MSP`).
+- **W3C DID Core v1.0 & `did:web` ↔ `did:fabric` Bridge:** UFF's institutional public keys are anchored and governed *on-chain* on Hyperledger Fabric (`did:fabric:br:uff-reitoria-...`) and dynamically projected at `/.well-known/did.json` (`alsoKnownAs` + signed `vc.evidence`) for native resolution by off-the-shelf mobile wallets, reflecting on-chain revocations in real time (`HTTP 410 Gone`).
+- **W3C Verifiable Credentials (`jwt_vc_json`):** `AcademicAffiliationCredential` tokens signed with `EdDSA` (`Ed25519`) inside **OpenBao KMS** (private keys never leave the vault), featuring *Cryptographic Holder Binding* (`sub` + RFC 7800 `cnf` claim).
+- **OpenID4VCI (Pre-Authorized Code Flow):** Hybrid compatibility across Drafts 11, 13, and 14+, validating Proofs of Possession (`openid4vci-proof+jwt`) across hardware-backed mobile curves (`ES256` / P-256, `EdDSA` / Ed25519, `ES256K`) and `did:key` multicodecs (`jwk_jcs-pub` / EBSI `z2dm...`, `z6Mk...`, `zDn...`) as well as `did:jwk`.
+- **OpenID4VP 1.0 Final (`direct_post` + `DCQL` + `JAR`):** Signed Authorization Request Objects (`application/oauth-authz-req+jwt`) using **DCQL (*Digital Credentials Query Language*)**, zero-trust verification against the Italian Fabric peer (`Org2MSP`) with zero network calls to UFF servers, and automated federated OIDC JWT exchange via **Keycloak**.
+- **Privacy by Design (GDPR & LGPD Compliant):** Zero Personally Identifiable Information (PII) or student identifiers (`did:key`) are ever written to the blockchain. The `auditlogs` chaincode operates strictly in *append-only* mode, recording irreversible `SHA-256` hashes and jurisdiction metadata (`Org1MSP` / `Org2MSP`).
 
 ---
 
-### Estrutura do Repositório
+### Repository Structure
 
-| Diretório | Tecnologia | Descrição |
+| Directory | Stack | Description |
 | :--- | :--- | :--- |
-| `did-registry-cc/` | Go | Chaincode de ciclo de vida e governança binacional de DIDs (`Org1MSP` vs. `Org2MSP`). |
-| `audit-logs-cc/` | Go | Chaincode imutável (*append-only*) para trilha de auditoria via hashes SHA-256 (sem PII). |
-| `did-vdr-gateway/` | TypeScript | Gateways REST (`:3001` BR e `:3002` IT) conectados aos peers do Fabric via gRPC/TLS. |
-| `ssi-testbed-app/` | TypeScript | Emissor OpenID4VCI (`:4001`), Verificador OpenID4VP 1.0 (`:4002`) e Portal Web Dual-Mode (`:4000`). |
-| `keycloak-oidc/` | Docker | Servidor Keycloak pré-configurado com o realm `testbed-br-it`, clientes OIDC e aluno de teste. |
-| `openbao-kms/` | Docker | Cofre criptográfico (KMS) com motor *Transit* gerenciando a chave `Ed25519` da UFF. |
-| `scripts/` | Bash | Orquestração completa (`up.sh` com suporte a túneis `cloudflared` e `down.sh`). |
-| `docs/` | LaTeX / PlantUML | Documentação acadêmica e diagramas arquiteturais do projeto. |
+| `did-registry-cc/` | Go | Chaincode for W3C DID lifecycle and binational MSP governance (`Org1MSP` vs. `Org2MSP`). |
+| `audit-logs-cc/` | Go | Immutable (*append-only*) chaincode for GDPR/LGPD-compliant SHA-256 audit trails (zero PII). |
+| `did-vdr-gateway/` | TypeScript | REST VDR & Audit Gateways (`:3001` BR and `:3002` IT) connected to Fabric peers over gRPC/TLS. |
+| `ssi-testbed-app/` | TypeScript | OpenID4VCI Issuer (`:4001`), OpenID4VP 1.0 Verifier (`:4002`), and Dual-Mode Web Portal (`:4000`). |
+| `keycloak-oidc/` | Docker | Pre-configured Keycloak server with realm `testbed-br-it`, OIDC clients, and test student. |
+| `openbao-kms/` | Docker | Cryptographic KMS running the *Transit* engine for UFF's `Ed25519` institutional signing key. |
+| `scripts/` | Bash | Automated orchestration scripts (`up.sh` with `cloudflared` tunnel provisioning and `down.sh`). |
+| `docs/` | LaTeX / PlantUML | Academic documentation and architectural sequence diagrams. |
 
 ---
 
-## Pré-requisitos
+## Prerequisites
 
-1. **Sistema Operacional:** Linux (Ubuntu 22.04+) ou Windows com **WSL 2** (com relógio sincronizado).
-2. **Docker** e **Docker Compose** ativos.
-3. **Go** v1.21+ (para compilação dos chaincodes).
-4. **Node.js** v20+ (recomendado v22) e `npm`.
-5. **Utilitários CLI:** `jq`, `curl` e `psmisc` (`fuser`).
-6. **Hyperledger Fabric Samples & Binários:** instalados em `~/hyperledger/fabric-samples` (caso utilize outro diretório, exporte `export FABRIC_SAMPLES_DIR=/seu/caminho`).
-7. **Cloudflare Tunnel (`cloudflared`)** *(necessário para testar com smartphone real via HTTPS)*:
+1. **Operating System:** Linux (Ubuntu 22.04+) or Windows with **WSL 2** (with synchronized system clock).
+2. **Docker** and **Docker Compose** running.
+3. **Go** v1.21+ (for chaincode compilation).
+4. **Node.js** v20+ (v22 recommended) and `npm`.
+5. **CLI Utilities:** `jq`, `curl`, and `psmisc` (`fuser`).
+6. **Hyperledger Fabric Samples & Binaries:** installed at `~/hyperledger/fabric-samples` (if installed elsewhere, export `export FABRIC_SAMPLES_DIR=/your/custom/path`).
+7. **Cloudflare Tunnel (`cloudflared`)** *(required to test with a physical smartphone over HTTPS)*:
    ```bash
    ARCH=$(dpkg --print-architecture)
    curl -fL "[https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$](https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$){ARCH}.deb" -o /tmp/cloudflared.deb
    sudo dpkg -i /tmp/cloudflared.deb && rm -f /tmp/cloudflared.deb
    ```
-8. **Carteira Mobile no Smartphone** *(opcional, pois há simulador no navegador)*:
-   * Instale o aplicativo gratuito **Sphereon Wallet** (Android / iOS).
+8. **Mobile Wallet App** *(optional — a built-in Browser Simulator is also included)*:
+   - Install the free **Sphereon Wallet** app on Android or iOS.
 
 ---
 
-## Início Rápido (Orquestração Automatizada)
+## Quick Start (Automated One-Command Setup)
 
-### 1. Clone o repositório
+### 1. Clone the repository
 ```bash
 git clone [https://github.com/igor-alves1/ssi-testbed-br-it.git](https://github.com/igor-alves1/ssi-testbed-br-it.git)
 cd ssi-testbed-br-it
 chmod +x scripts/up.sh scripts/down.sh
 ```
 
-### 2. Suba todo o ecossistema com um único comando
-O script `up.sh` provisiona a rede Fabric (`Org1` e `Org2`), implanta os dois chaincodes, sobe Keycloak e OpenBao, gera a chave `Ed25519`, inicia os VDR Gateways, abre automaticamente dois túneis HTTPS públicos via `cloudflared` (para `:4001` e `:4002`) e inicia o Portal Web:
+### 2. Launch the entire ecosystem
+`up.sh` spins up the binational Fabric network (`Org1` & `Org2`), deploys both chaincodes, starts Keycloak and OpenBao, provisions the `Ed25519` key, launches the VDR Gateways, automatically opens two public HTTPS tunnels via `cloudflared` (for `:4001` and `:4002`), and starts the Dual-Mode Web Portal:
 
 ```bash
 ./scripts/up.sh
 ```
 
-> **Modos auxiliares do `up.sh`:**
-> * **Reinício rápido (~5s):** Para recompilar apenas o `ssi-testbed-app` ou renovar as URLs dos túneis HTTPS mantendo o Fabric, Keycloak e OpenBao intactos:
+> **Useful `up.sh` flags:**
+> - **Fast App & Tunnel Restart (~5s):** Rebuild `ssi-testbed-app` or refresh Cloudflare HTTPS URLs without restarting Fabric, Keycloak, or OpenBao:
 >   ```bash
 >   ./scripts/up.sh --app-only
 >   ```
-> * **Modo 100% offline/local (sem `cloudflared`):** Para usar apenas a aba *Simulador Browser* sem internet:
+> - **Offline / Local-Only Mode (without `cloudflared`):** Run using only the *Browser Simulator* tab without internet access:
 >   ```bash
 >   ./scripts/up.sh --no-tunnels
 >   ```
 
-### 3. Acesse o Portal Acadêmico Dual-Mode
-Abra **`http://localhost:4000`** no navegador do computador.
-* Confirme no canto superior direito o indicador verde: `● Túneis HTTPS Ativos (Pronto para Smartphone)`.
+### 3. Open the Dual-Mode Academic Portal
+Navigate to **`http://localhost:4000`** in your desktop browser.
+- Confirm the green status pill in the top-right corner: `● HTTPS Tunnels Active (Smartphone Ready)`.
 
-### 4. Encerrar e limpar todo o ambiente
-Para encerrar os processos Node, fechar os túneis `cloudflared` e remover os containers/volumes do Fabric, Keycloak e OpenBao:
+### 4. Stop and clean up the environment
+To terminate all Node processes, close the `cloudflared` tunnels, and tear down Fabric, Keycloak, and OpenBao containers/volumes:
 ```bash
 ./scripts/down.sh
 ```
 
 ---
 
-## Roteiro de Demonstração com Carteira Mobile Real (Sphereon Wallet)
+## Live Mobile Demo Walkthrough (Sphereon Wallet)
 
-Com `http://localhost:4000` aberto no computador e o app **Sphereon Wallet** aberto no smartphone:
+With `http://localhost:4000` open on your computer and **Sphereon Wallet** open on your smartphone:
 
-### Ato 1 — Autenticação Federada e Emissão no Brasil (`Org1MSP`)
-1. No painel esquerdo (**🇧🇷 Portal Acadêmico UFF — idUFF**), clique em **Entrar com Keycloak (idUFF)**.
-2. Autentique-se com as credenciais do estudante de teste:
-   * **Usuário (Matrícula):** `20261042`
-   * **Senha:** `uff123`
-3. De volta ao portal com o cartão de vínculo carregado, clique em **Emitir Carteirinha Digital para o Celular (QR Code OpenID4VCI)**.
-4. No aplicativo **Sphereon Wallet**, toque no leitor de **QR Code** e escaneie o código exibido no painel da UFF.
-5. Visualize o cartão **"Vínculo Acadêmico UFF (Brasil)"** no celular e toque em **Accept**.
-6. Acompanhe na página web as 5 etapas do pipeline ficarem verdes e o registro `CREDENTIAL_ISSUED` (`🇧🇷 Org1MSP`) surgir automaticamente na tabela de auditoria inferior.
+### Act 1 — Federated Login & Credential Issuance in Brazil (`Org1MSP`)
+1. On the left panel (**🇧🇷 UFF Academic Portal — idUFF**), click **Sign in with Keycloak (idUFF)**.
+2. Authenticate using the pre-configured UFF student account:
+   - **Username (Student ID):** `20261042`
+   - **Password:** `uff123`
+3. Once redirected back with your verified affiliation card displayed, click **Issue Digital Student ID to Mobile (OpenID4VCI QR Code)**.
+4. Open **Sphereon Wallet** on your phone, tap the **QR Scanner**, and scan the QR Code on the UFF portal.
+5. Review the **"UFF Academic Affiliation (Brazil)"** credential card on your phone and tap **Accept**.
+6. Watch all 5 steps of the Brazilian issuance pipeline turn green on the web portal as a `CREDENTIAL_ISSUED` (`🇧🇷 Org1MSP`) record appears automatically in the immutable audit table below.
 
-### Ato 2 — Verificação Transfronteiriça sem Intermediários na Itália (`Org2MSP`)
-1. No painel direito (**🇮🇹 Università Partner — Portal de Intercâmbio**), clique em **Autenticar com Carteira Digital Mobile (QR Code OpenID4VP)**.
-2. Com o **Sphereon Wallet**, escaneie o QR Code do portal italiano.
-3. O motor **DCQL** selecionará automaticamente sua credencial acadêmica da UFF. Toque em **Share** para enviar a apresentação assinada via `direct_post`.
-4. Em menos de 2 segundos, o portal italiano exibirá o cartão verde de boas-vindas (**"Benvenuto, Igor Rodrigues!"**) com o selo **Sessão OIDC / JWT Ativa**, além de gravar o evento `CREDENTIAL_VERIFIED` (`🇮🇹 Org2MSP`) no Hyperledger Fabric.
-   * *Nota:* Abra a seção recolhível **🔍 Raio-X Criptográfico** para inspecionar o `did:key` do celular, o `DIDDocument` resolvido no peer italiano (`:3002`) e o payload do JWT emitido pelo Keycloak.
+### Act 2 — Zero-Trust Cross-Border Verification in Italy (`Org2MSP`)
+1. On the right panel (**🇮🇹 Università Partner — Exchange Portal**), click **Authenticate with Mobile Wallet (OpenID4VP QR Code)**.
+2. Scan the Italian QR Code using **Sphereon Wallet**.
+3. The **DCQL** engine automatically matches your UFF credential. Tap **Share** to send the signed presentation via `direct_post`.
+4. Within 2 seconds, the Italian portal unlocks the green welcome banner (**"Benvenuto, Igor Rodrigues! Permesso accordato — arrivederci, passwords!"**) with an **OIDC / JWT Session Active** badge, while recording `CREDENTIAL_VERIFIED` (`🇮🇹 Org2MSP`) on Hyperledger Fabric.
+   - *Tip:* Expand **🔍 Cryptographic X-Ray** to inspect your smartphone's off-chain `did:key`, the `DIDDocument` resolved from the Italian peer (`:3002`), and the decoded Keycloak JWT.
 
-### Ato 3 — Demonstração de Revogação On-Chain em Tempo Real
-1. No rodapé do painel brasileiro (esquerda), clique no botão vermelho **⚠️ Simular Revogação On-Chain do DID da UFF no Fabric (Org1MSP)** e confirme.
-2. O chaincode `didregistry` marcará o DID institucional como `deactivated: true` e registrará `DID_DEACTIVATED` na auditoria.
-3. No painel italiano (direita), clique novamente em **Autenticar com Carteira Digital Mobile (QR Code OpenID4VP)** e tente apresentar a mesma credencial pelo celular.
-4. O verificador italiano consultará seu peer local (`:3002`), detectará a revogação no ledger, exibirá o alerta vermelho **Acesso Bloqueado pelo Verificador Italiano** e gravará `VERIFICATION_REJECTED` na trilha imutável.
+### Act 3 — Live On-Chain Revocation Climax
+1. At the bottom of the Brazilian panel (left), click **⚠️ Simulate On-Chain Revocation of UFF DID on Fabric (Org1MSP)** and confirm.
+2. The `didregistry` chaincode marks UFF's institutional DID as `deactivated: true` and logs `DID_DEACTIVATED`.
+3. On the Italian panel (right), click **Authenticate with Mobile Wallet (OpenID4VP QR Code)** again and try presenting the exact same credential from your phone.
+4. The Italian verifier queries its local peer (`:3002`), detects the on-chain revocation immediately, displays **"✗ Mamma mia! Access Blocked by Italian Verifier (Org2MSP)"**, and records `VERIFICATION_REJECTED` on the immutable audit ledger.
 
-> **Nota:** Para emitir novas credenciais válidas após testar a revogação irreversível do DID institucional, recrie o ledger com `./scripts/up.sh`.
-
----
-
-## Modo de Contingência: Simulador Browser (Sem Smartphone)
-
-Caso deseje demonstrar o fluxo sem celular ou sem conexão externa à internet:
-1. No topo da página `http://localhost:4000`, alterne para a aba **Simulador Browser**.
-2. Autentique-se no Keycloak (`20261042` / `uff123`), clique em **1. Emitir para Carteira Simulada** (emula um `did:key` Ed25519 em memória) e depois em **2. Apresentar Credencial & Gerar JWT**.
-3. Todo o fluxo de assinatura no **OpenBao KMS**, resolução no **Hyperledger Fabric** (`:3001` / `:3002`), gravação em `auditlogs` e troca de token no **Keycloak** é executado de forma idêntica ao fluxo mobile.
+> **Note:** Because institutional DID deactivation on the ledger is irreversible by design, run `./scripts/up.sh` whenever you wish to reset the blockchain for a fresh issuance demo.
 
 ---
 
-## Validação Técnica via Terminal (CLI)
+## Fallback Mode: Browser Simulator (No Smartphone Required)
 
-Com o ambiente ativo, você pode comprovar as propriedades de privacidade, interoperabilidade e governança diretamente pelo terminal:
+If you want to present the testbed without a mobile device or public internet tunnels:
+1. Click the **Browser Simulator** tab in the top-right corner of `http://localhost:4000`.
+2. Sign in via Keycloak (`20261042` / `uff123`), click **1. Issue to Simulated Wallet** (emulates an off-chain `did:key` in memory), and then click **2. Present Credential & Mint JWT**.
+3. The exact same **OpenBao KMS** signing, **Hyperledger Fabric** resolution (`:3001` / `:3002`), `auditlogs` hashing, and **Keycloak** JWT exchange execute end to end.
 
-1. **Conformidade LGPD/GDPR (Ausência de DID pessoal no Ledger):**
+---
+
+## Technical CLI Verification
+
+While the testbed is running, you can verify privacy, W3C interoperability, and binational MSP governance directly from your terminal:
+
+1. **GDPR / LGPD Privacy Check (Student DID absent from the Blockchain):**
    ```bash
    HOLDER_DID=$(curl -s http://localhost:4000/wallet/state | jq -r '.holderDid')
    curl -s "http://localhost:3002/1.0/identifiers/${HOLDER_DID}" | jq
-   # Esperado: HTTP 404 ("DID ... não encontrado")
+   # Expected: HTTP 404 ("DID ... not found")
    ```
 
-2. **Inspeção da Ponte W3C `did:web` ↔ `did:fabric`:**
+2. **Inspect the W3C `did:web` ↔ `did:fabric` Bridge:**
    ```bash
    curl -s http://localhost:4001/.well-known/did.json | jq
-   # Exibe o DID Document W3C contendo "alsoKnownAs": ["did:fabric:br:uff-reitoria-..."]
+   # Displays the W3C DID Document containing "alsoKnownAs": ["did:fabric:br:uff-reitoria-..."]
    ```
 
-3. **Governança Binacional por MSP (Tentativa de sabotagem cruzada):**
-   Confirme que o nó da Itália (`Org2MSP` na porta `:3002`) é bloqueado pelo contrato inteligente ao tentar desativar o DID pertencente ao Brasil (`Org1MSP`):
+3. **Binational MSP Governance Check (Cross-Jurisdiction Tampering Prevention):**
+   Confirm that the Italian node (`Org2MSP` on `:3002`) is strictly blocked by the smart contract from deactivating a Brazilian institutional DID (`Org1MSP`):
    ```bash
    ISSUER_DID=$(curl -s http://localhost:4000/wallet/state | jq -r '.issuerInfo.did')
    curl -s -X DELETE "http://localhost:3002/1.0/identifiers/${ISSUER_DID}" | jq
-   # Esperado: HTTP 403 ("acesso negado: apenas Org1MSP pode desativar este DID (chamador: Org2MSP)")
+   # Expected: HTTP 403 ("access denied: only Org1MSP can deactivate this DID (caller: Org2MSP)")
    ```
 
-4. **Auditoria Criptográfica Imutável (`auditlogs`):**
+4. **Query Immutable Cryptographic Audit Logs (`auditlogs`):**
    ```bash
    curl -s http://localhost:3002/1.0/audit-logs | jq
    ```
 
 ---
 
-## Portas, Serviços e Logs
+## Ports, Services & Logs
 
-| Serviço | Porta Local | Papel na Arquitetura | Arquivo de Log |
+| Service | Local Port | Architectural Role | Log Location |
 | :--- | :--- | :--- | :--- |
-| Portal Web Dual-Mode | `:4000` | Interface idUFF (BR), Portal Parceiro (IT) e Simulador | `.logs/ssi-app.log` |
-| Agente Emissor (UFF) | `:4001` | Servidor OpenID4VCI + Ponte `did:web` (`Org1`) | `.logs/ssi-app.log` |
-| Agente Verificador (IT) | `:4002` | Servidor OpenID4VP 1.0 (DCQL + JAR) (`Org2`) | `.logs/ssi-app.log` |
-| VDR & Audit Gateway BR | `:3001` | Gateway REST conectado ao `peer0.org1` (`:7051`) | `.logs/vdr-brasil.log` |
-| VDR & Audit Gateway IT | `:3002` | Gateway REST conectado ao `peer0.org2` (`:9051`) | `.logs/vdr-italia.log` |
-| Keycloak OIDC | `:8080` | IdP Federado (`/auth`, admin: `admin` / `admin`) | `docker logs keycloak-ssi` |
-| OpenBao KMS | `:8200` | Cofre Transit `Ed25519` (`uff-issuer-key`) | `docker logs openbao-ssi` |
+| Dual-Mode Web Portal | `:4000` | idUFF Portal (BR), Partner Portal (IT), and Simulator | `.logs/ssi-app.log` |
+| Brazil Issuer Agent (UFF) | `:4001` | OpenID4VCI Server + `did:web` Bridge (`Org1`) | `.logs/ssi-app.log` |
+| Italy Verifier Agent | `:4002` | OpenID4VP 1.0 Server (DCQL + Signed JAR) (`Org2`) | `.logs/ssi-app.log` |
+| VDR & Audit Gateway (BR) | `:3001` | REST Gateway bound to `peer0.org1` (`:7051`) | `.logs/vdr-brasil.log` |
+| VDR & Audit Gateway (IT) | `:3002` | REST Gateway bound to `peer0.org2` (`:9051`) | `.logs/vdr-italia.log` |
+| Keycloak OIDC | `:8080` | Federated IdP (`/auth`, admin: `admin` / `admin`) | `docker logs keycloak-ssi` |
+| OpenBao KMS | `:8200` | Transit Vault (`Ed25519` key `uff-issuer-key`) | `docker logs openbao-ssi` |
 
-### Solução de Problemas Comuns (Troubleshooting)
+### Troubleshooting
 
-* **Túnel HTTPS da Cloudflare expirou ou mudou de endereço:** Túneis gratuitos (`trycloudflare.com`) são efêmeros. Se o smartphone perder acesso após muitas horas de inatividade, renove os túneis e reinicie os agentes em 5 segundos executando:
+- **Cloudflare HTTPS tunnel expired or changed URL:** Free `trycloudflare.com` quick tunnels are ephemeral. If your smartphone cannot reach the endpoints after hours of inactivity, rotate the tunnels and restart the SSI agents in 5 seconds with:
   ```bash
   ./scripts/up.sh --app-only
   ```
-* **Sphereon exibe `0 available` na verificação (WSL 2):** Caso o Windows entre em suspensão/hibernação, o relógio interno do WSL 2 pode desalinhar do horário real do smartphone, afetando a validação de `iat`/`nbf`/`exp` dos JWTs. Sincronize o relógio do WSL com `sudo hwclock -s` (ou `sudo ntpdate pool.ntp.org`).
-* **Acompanhar logs detalhados de protocolo OpenID4VCI / OpenID4VP ao vivo:**
+- **Sphereon displays `0 available` during verification (WSL 2 clock drift):** If Windows enters sleep/hibernation, the WSL 2 guest clock can drift behind or ahead of your smartphone's clock, causing JWT `nbf`/`exp` checks to fail. Resync your WSL clock with `sudo hwclock -s` (or `sudo ntpdate pool.ntp.org`).
+- **Stream live OpenID4VCI / OpenID4VP protocol logs during demos:**
   ```bash
   tail -f .logs/ssi-app.log
   ```

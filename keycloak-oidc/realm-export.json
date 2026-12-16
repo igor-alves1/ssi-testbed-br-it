@@ -4,7 +4,7 @@
   "clients": [
     {
       "clientId": "verifier-italia",
-      "name": "Agente Verificador (Itália)",
+      "name": "Università Partner Verifier Agent (Italy)",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
@@ -15,7 +15,7 @@
     },
     {
       "clientId": "wallet-web-app",
-      "name": "Portal Web e Carteira Digital (Brasil - UFF)",
+      "name": "UFF Academic Portal & Digital Wallet (Brazil)",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
