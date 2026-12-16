@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Testbed SSI Binacional: Brasil (UFF) ↔ Itália | Arquitetura PIDDF</title>
+  <title>Binational SSI Testbed: Brazil (UFF) ↔ Italy | PIDDF Architecture</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -174,6 +174,7 @@
     }
     .welcome-header { display: flex; justify-content: space-between; align-items: start; gap: 10px; flex-wrap: wrap; }
     .welcome-title { font-size: 1.12rem; font-weight: 700; color: #ecfdf5; margin: 0; }
+    .welcome-pun { font-size: 0.8rem; color: #a7f3d0; margin-top: 4px; font-style: italic; }
     .jwt-pill {
       background: rgba(16, 185, 129, 0.2); border: 1px solid #34d399; color: #6ee7b7;
       font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
@@ -253,51 +254,51 @@
 </head>
 <body>
   <div class="container">
-    <!-- CABEÇALHO GERAL -->
+    <!-- GLOBAL HEADER -->
     <div class="topbar">
       <div class="brand-title">
         <div>
-          <h1>Testbed SSI Binacional: Brasil (UFF) &harr; Itália</h1>
-          <p>Arquitetura PIDDF &bull; Hyperledger Fabric &bull; OpenBao KMS (Ed25519) &bull; OpenID4VCI &amp; OpenID4VP 1.0 (DCQL) &bull; Keycloak OIDC</p>
+          <h1>Binational SSI Testbed: Brazil (UFF) &harr; Italy</h1>
+          <p>PIDDF Architecture &bull; Hyperledger Fabric &bull; OpenBao KMS (Ed25519) &bull; OpenID4VCI &amp; OpenID4VP 1.0 (DCQL) &bull; Keycloak OIDC</p>
         </div>
       </div>
       <div class="top-controls">
-        <div id="tunnelPill" class="tunnel-pill">Verificando túneis HTTPS...</div>
+        <div id="tunnelPill" class="tunnel-pill">Checking HTTPS tunnels...</div>
         <div class="tabs">
-          <button id="tabBtnMobile" class="tab-btn active" onclick="switchMode('mobile')">Carteira Mobile (Ao Vivo)</button>
-          <button id="tabBtnSim" class="tab-btn" onclick="switchMode('sim')">Simulador Browser</button>
+          <button id="tabBtnMobile" class="tab-btn active" onclick="switchMode('mobile')">Mobile Wallet (Live)</button>
+          <button id="tabBtnSim" class="tab-btn" onclick="switchMode('sim')">Browser Simulator</button>
         </div>
       </div>
     </div>
 
-    <!-- ==================== VISÃO PRINCIPAL: DOIS PORTAIS REAIS (MOBILE) ==================== -->
+    <!-- ==================== PRIMARY VIEW: TWO REAL-WORLD PORTALS (MOBILE) ==================== -->
     <div id="viewMobile">
       <div class="portals-grid">
 
-        <!-- ================= PORTAL 1: BRASIL (UFF) ================= -->
+        <!-- ================= PORTAL 1: BRAZIL (UFF) ================= -->
         <div class="portal-card">
           <div class="portal-header portal-header-br">
             <div>
-              <h2>🇧🇷 Portal Acadêmico UFF (idUFF)</h2>
-              <div class="portal-sub">Emissor Institucional &bull; OpenID4VCI + OpenBao KMS</div>
+              <h2>🇧🇷 UFF Academic Portal (idUFF)</h2>
+              <div class="portal-sub">Institutional Issuer &bull; OpenID4VCI + OpenBao KMS</div>
             </div>
             <span class="msp-badge msp-br">Org1MSP &bull; :3001</span>
           </div>
 
           <div class="portal-body">
-            <!-- Barra de Login Institucional no Keycloak -->
+            <!-- Institutional Keycloak Login Bar -->
             <div class="auth-box">
               <div>
-                <div style="font-size:0.73rem; color:var(--kc); font-weight:700; text-transform:uppercase;">1. Autenticação Institucional (Keycloak OIDC)</div>
-                <div id="oidcStatusText" style="font-size:0.85rem; margin-top:2px;">Verificando sessão...</div>
+                <div style="font-size:0.73rem; color:var(--kc); font-weight:700; text-transform:uppercase;">1. Institutional Login (Keycloak OIDC)</div>
+                <div id="oidcStatusText" style="font-size:0.85rem; margin-top:2px;">Checking session...</div>
               </div>
               <div id="oidcActionArea"></div>
             </div>
 
-            <!-- Cartão de Identificação do Aluno (visível após login) -->
+            <!-- Student Identity Card (visible after login) -->
             <div id="uffStudentCard" class="student-id-card hidden">
               <div class="student-id-top">
-                <span>Vínculo Institucional Verificado</span>
+                <span>Verified Institutional Affiliation</span>
                 <span>UFF &bull; BR</span>
               </div>
               <div id="vciStudentName" class="student-id-name">-</div>
@@ -306,143 +307,144 @@
 
             <div class="form-row">
               <div>
-                <label>Curso / Programa Acadêmico</label>
-                <input id="vciCourse" value="Ciência da Computação" />
+                <label>Academic Program / Major</label>
+                <input id="vciCourse" value="Computer Science" />
               </div>
               <div>
-                <label>Instituição Emissora</label>
+                <label>Issuing University</label>
                 <input id="vciUniv" value="Universidade Federal Fluminense (UFF)" />
               </div>
             </div>
 
             <button id="btnGenerateVciQr" class="btn-br" onclick="generateVciOffer()" disabled>
-              Emitir Carteirinha Digital para o Celular (QR Code OpenID4VCI)
+              Issue Digital Student ID to Mobile (OpenID4VCI QR Code)
             </button>
 
-            <!-- Palco do QR Code de Emissão -->
+            <!-- Issuance QR Code Stage -->
             <div id="vciQrBox" class="qr-stage">
               <div id="vciOfferStatus" class="qr-caption status-wait">
-                Aponte a câmera do Sphereon Wallet para receber sua credencial
+                Point your Sphereon Wallet camera to claim your credential
               </div>
-              <img id="vciQrImg" alt="QR Code OpenID4VCI" />
+              <img id="vciQrImg" alt="OpenID4VCI QR Code" />
             </div>
 
-            <!-- Checklist Didático da Emissão -->
+            <!-- Educational Issuance Checklist -->
             <div class="pipeline">
-              <div class="pipeline-title">Pipeline de Emissão Criptográfica (Brasil)</div>
-              <div id="vciStep1" class="step-item"><span class="step-dot">1</span> Login OIDC federado validado via JWKS (Keycloak RS256)</div>
-              <div id="vciStep2" class="step-item"><span class="step-dot">2</span> Oferta <code>pre-authorized_code</code> gerada em QR Code</div>
-              <div id="vciStep3" class="step-item"><span class="step-dot">3</span> Carteira mobile conectada &amp; Prova de Posse (<code>did:key</code>)</div>
-              <div id="vciStep4" class="step-item"><span class="step-dot">4</span> Assinatura <code>Ed25519</code> no cofre OpenBao KMS (chave isolada)</div>
-              <div id="vciStep5" class="step-item"><span class="step-dot">5</span> Hash SHA-256 auditado no Hyperledger Fabric (<code>Org1MSP</code>)</div>
+              <div class="pipeline-title">Cryptographic Issuance Pipeline (Brazil)</div>
+              <div id="vciStep1" class="step-item"><span class="step-dot">1</span> Federated OIDC token verified via JWKS (Keycloak RS256)</div>
+              <div id="vciStep2" class="step-item"><span class="step-dot">2</span> Single-use <code>pre-authorized_code</code> offer encoded as QR Code</div>
+              <div id="vciStep3" class="step-item"><span class="step-dot">3</span> Mobile wallet connected &amp; Proof of Possession (<code>did:key</code>)</div>
+              <div id="vciStep4" class="step-item"><span class="step-dot">4</span> <code>Ed25519</code> signature inside OpenBao KMS (non-exportable key)</div>
+              <div id="vciStep5" class="step-item"><span class="step-dot">5</span> SHA-256 hash audited on Hyperledger Fabric (<code>Org1MSP</code>)</div>
             </div>
 
-            <!-- Raio-X Técnico Recolhível -->
+            <!-- Collapsible Technical X-Ray -->
             <details class="xray">
-              <summary>🔍 Raio-X Técnico do Emissor (Âncora DID Fabric &amp; Ponte W3C)</summary>
+              <summary>🔍 Issuer Technical X-Ray (Fabric DID Anchor &amp; W3C Bridge)</summary>
               <div class="xray-content">
-                <div style="font-size:0.77rem; color:var(--muted);">DID Soberano no Hyperledger Fabric:</div>
-                <div id="vciIssuerDid" class="mono" style="color:#34d399; margin-bottom:8px;">Carregando...</div>
-                <div style="font-size:0.77rem; color:var(--muted);">Ponte W3C HTTPS (<code>/.well-known/did.json</code>):</div>
+                <div style="font-size:0.77rem; color:var(--muted);">Sovereign DID on Hyperledger Fabric:</div>
+                <div id="vciIssuerDid" class="mono" style="color:#34d399; margin-bottom:8px;">Loading...</div>
+                <div style="font-size:0.77rem; color:var(--muted);">W3C HTTPS Bridge (<code>/.well-known/did.json</code>):</div>
                 <div id="vciWebDid" class="mono" style="color:#93c5fd; margin-bottom:8px;">-</div>
-                <div style="font-size:0.77rem; color:var(--muted);">URI OpenID4VCI Gerada:</div>
-                <pre id="vciUriText">Nenhuma oferta gerada nesta sessão.</pre>
+                <div style="font-size:0.77rem; color:var(--muted);">Generated OpenID4VCI Offer URI:</div>
+                <pre id="vciUriText">No credential offer generated in this session yet.</pre>
               </div>
             </details>
 
             <button class="btn-danger-outline" onclick="revokeIssuer()">
-              ⚠️ Simular Revogação On-Chain do DID da UFF no Fabric (Org1MSP)
+              ⚠️ Simulate On-Chain Revocation of UFF DID on Fabric (Org1MSP)
             </button>
           </div>
         </div>
 
-        <!-- ================= PORTAL 2: ITÁLIA (UNIVERSITÀ PARTNER) ================= -->
+        <!-- ================= PORTAL 2: ITALY (UNIVERSITÀ PARTNER) ================= -->
         <div class="portal-card">
           <div class="portal-header portal-header-it">
             <div>
-              <h2>🇮🇹 Università Partner — Portal de Intercâmbio</h2>
-              <div class="portal-sub">Verificador Transfronteiriço &bull; OpenID4VP 1.0 (DCQL)</div>
+              <h2>🇮🇹 Università Partner — Exchange Portal</h2>
+              <div class="portal-sub">Cross-Border Verifier &bull; OpenID4VP 1.0 (DCQL)</div>
             </div>
             <span class="msp-badge msp-it">Org2MSP &bull; :3002</span>
           </div>
 
           <div class="portal-body">
             <p style="font-size:0.84rem; color:#cbd5e1; margin:0 0 12px;">
-              Acesso sem senha para estudantes internacionais: comprove seu vínculo acadêmico brasileiro apresentando sua credencial verificável pelo celular. <strong>Nenhuma conexão direta com a UFF é realizada.</strong>
+              Passwordless access for international mobility students &amp; visiting scholars: present your Brazilian academic credential from your smartphone. <strong>Zero direct calls are made to UFF servers.</strong>
             </p>
 
             <button id="btnStartVp" class="btn-it" onclick="startVpVerification()">
-              Autenticar com Carteira Digital Mobile (QR Code OpenID4VP)
+              Authenticate with Mobile Wallet (OpenID4VP QR Code)
             </button>
 
-            <!-- Palco do QR Code de Verificação -->
+            <!-- Verification QR Code Stage -->
             <div id="vpQrBox" class="qr-stage">
               <div id="vpPollingStatus" class="qr-caption status-wait">
-                Escaneie com o Sphereon Wallet e toque em "Share"
+                Scan with Sphereon Wallet and tap "Share"
               </div>
-              <img id="vpQrImg" alt="QR Code OpenID4VP" />
+              <img id="vpQrImg" alt="OpenID4VP QR Code" />
             </div>
 
-            <!-- CARTÃO DE BOAS-VINDAS PÓS-VERIFICAÇÃO (SUCESSO) -->
+            <!-- POST-VERIFICATION WELCOME CARD (SUCCESS) -->
             <div id="vpWelcomeCard" class="welcome-portal">
               <div class="welcome-header">
                 <div>
-                  <div style="font-size:0.73rem; color:#6ee7b7; font-weight:700; text-transform:uppercase;">Acesso Acadêmico Concedido na Itália</div>
+                  <div style="font-size:0.73rem; color:#6ee7b7; font-weight:700; text-transform:uppercase;">Academic Mobility Access Granted in Italy</div>
                   <h3 id="itWelcomeName" class="welcome-title">Benvenuto!</h3>
+                  <div class="welcome-pun">Permesso accordato! Arrivederci, passwords — verified locally on the Italian ledger node.</div>
                 </div>
-                <span class="jwt-pill">&#10003; Sessão OIDC / JWT Ativa</span>
+                <span class="jwt-pill">&#10003; OIDC / JWT Session Active</span>
               </div>
 
               <div class="claims-grid">
                 <div class="claim-box">
-                  <span>Matrícula de Origem</span>
+                  <span>Home Student ID</span>
                   <strong id="itClaimReg">-</strong>
                 </div>
                 <div class="claim-box">
-                  <span>Curso Validado</span>
+                  <span>Verified Program</span>
                   <strong id="itClaimCourse">-</strong>
                 </div>
                 <div class="claim-box">
-                  <span>Instituição Emissora</span>
+                  <span>Home University</span>
                   <strong id="itClaimUniv">-</strong>
                 </div>
                 <div class="claim-box">
-                  <span>Governança no Fabric (:3002)</span>
-                  <strong id="itClaimMsp" style="color:#34d399;">Org1MSP (Ativo)</strong>
+                  <span>Fabric Governance (:3002)</span>
+                  <strong id="itClaimMsp" style="color:#34d399;">Org1MSP (Active)</strong>
                 </div>
               </div>
 
               <div style="margin-top:10px; font-size:0.75rem; color:#a7f3d0;">
-                Identificador Off-Chain do Estudante: <span id="itHolderDid" class="mono"></span>
+                Student Off-Chain Identifier: <span id="itHolderDid" class="mono"></span>
               </div>
             </div>
 
-            <!-- CARTÃO DE BLOQUEIO (REVOGAÇÃO / FALHA) -->
+            <!-- BLOCKED / REVOKED CARD -->
             <div id="vpRejectedCard" class="rejected-portal">
               <div style="font-weight:700; font-size:0.95rem; color:#fca5a5; margin-bottom:4px;">
-                &#10007; Acesso Bloqueado pelo Verificador Italiano (Org2MSP)
+                &#10007; Mamma mia! Access Blocked by Italian Verifier (Org2MSP)
               </div>
               <div id="vpRejectedReason" style="font-size:0.83rem;"></div>
             </div>
 
-            <!-- Checklist Didático da Verificação -->
+            <!-- Educational Verification Checklist -->
             <div class="pipeline">
-              <div class="pipeline-title">Pipeline de Verificação Descentralizada (Itália)</div>
-              <div id="vpStep1" class="step-item"><span class="step-dot">1</span> Request Object assinado (JAR) + Consulta DCQL gerada</div>
-              <div id="vpStep2" class="step-item"><span class="step-dot">2</span> Apresentação recebida do smartphone via <code>direct_post</code></div>
-              <div id="vpStep3" class="step-item"><span class="step-dot">3</span> Chave pública da UFF resolvida no nó italiano (<code>:3002</code>)</div>
-              <div id="vpStep4" class="step-item"><span class="step-dot">4</span> Assinatura <code>Ed25519</code> íntegra e DID institucional ativo</div>
-              <div id="vpStep5" class="step-item"><span class="step-dot">5</span> Auditoria gravada (<code>Org2MSP</code>) &amp; JWT emitido no Keycloak</div>
+              <div class="pipeline-title">Decentralized Verification Pipeline (Italy)</div>
+              <div id="vpStep1" class="step-item"><span class="step-dot">1</span> Signed Request Object (JAR) + DCQL query generated</div>
+              <div id="vpStep2" class="step-item"><span class="step-dot">2</span> Presentation received from smartphone via <code>direct_post</code></div>
+              <div id="vpStep3" class="step-item"><span class="step-dot">3</span> UFF public key resolved on Italian peer (<code>:3002</code>)</div>
+              <div id="vpStep4" class="step-item"><span class="step-dot">4</span> <code>Ed25519</code> signature valid &amp; institutional DID active</div>
+              <div id="vpStep5" class="step-item"><span class="step-dot">5</span> Audit log committed (<code>Org2MSP</code>) &amp; Keycloak JWT issued</div>
             </div>
 
-            <!-- Raio-X Criptográfico Recolhível -->
+            <!-- Collapsible Cryptographic X-Ray -->
             <details id="vpXrayDetails" class="xray">
-              <summary>🔍 Raio-X Criptográfico (Resolução Fabric :3002 &amp; Token JWT Keycloak)</summary>
+              <summary>🔍 Cryptographic X-Ray (Fabric :3002 Resolution &amp; Keycloak JWT)</summary>
               <div class="xray-content">
-                <div style="font-size:0.77rem; color:var(--muted);">URI OpenID4VP 1.0:</div>
-                <pre id="vpUriText" style="max-height:70px;">Nenhuma sessão iniciada.</pre>
-                <div style="font-size:0.77rem; color:var(--muted); margin-top:8px;">Payload Completo de Verificação &amp; JWT Decodificado:</div>
-                <pre id="vpOutput">Aguardando apresentação...</pre>
+                <div style="font-size:0.77rem; color:var(--muted);">OpenID4VP 1.0 Authorization URI:</div>
+                <pre id="vpUriText" style="max-height:70px;">No verification session started yet.</pre>
+                <div style="font-size:0.77rem; color:var(--muted); margin-top:8px;">Full Verification Payload &amp; Decoded Federated JWT:</div>
+                <pre id="vpOutput">Waiting for verifiable presentation...</pre>
               </div>
             </details>
           </div>
@@ -450,45 +452,45 @@
 
       </div>
 
-      <!-- ================= SEÇÃO DIDÁTICA: PRIVACIDADE LGPD / GDPR ================= -->
+      <!-- ================= EDUCATIONAL SECTION: GDPR / LGPD PRIVACY ================= -->
       <div class="section-card">
         <div class="section-header">
-          <h3>🛡️ Arquitetura de Privacidade por Design (Conformidade LGPD &amp; GDPR)</h3>
-          <span style="font-size:0.78rem; color:var(--muted);">Por que nenhum dado pessoal vai para a blockchain?</span>
+          <h3>🛡️ Privacy-by-Design Architecture (GDPR &amp; LGPD Compliance)</h3>
+          <span style="font-size:0.78rem; color:var(--muted);">Why is zero personal data stored on the blockchain?</span>
         </div>
         <div class="privacy-grid">
           <div class="priv-box" style="border-left: 3px solid #c084fc;">
-            <h4 style="color:#e9d5ff;">📱 Off-Chain (Exclusivo na Carteira do Estudante)</h4>
+            <h4 style="color:#e9d5ff;">📱 Off-Chain (Exclusively in the Student's Mobile Wallet)</h4>
             <ul class="priv-list">
-              <li><strong>Dados Pessoais (PII):</strong> Nome completo, matrícula, e-mail e curso trafegam apenas entre emissor, celular e verificador autorizado.</li>
-              <li><strong>DID Privado (<code>did:key</code>):</strong> Gerado localmente no chip do celular — consultar esse DID no Hyperledger Fabric retorna <code>404 Not Found</code>.</li>
-              <li><strong>Direito ao Esquecimento:</strong> Ao apagar a credencial no celular, nenhum dado pessoal remanesce no ledger distribuído.</li>
+              <li><strong>Personal Data (PII):</strong> Full name, student ID, email, and academic program travel strictly between issuer, mobile wallet, and authorized verifier.</li>
+              <li><strong>Private Pairwise DID (<code>did:key</code>):</strong> Generated locally inside the phone's secure enclave — querying it on Hyperledger Fabric returns <code>404 Not Found</code>.</li>
+              <li><strong>Right to Erasure:</strong> Deleting the credential from the mobile wallet leaves zero personal data behind on the distributed ledger.</li>
             </ul>
           </div>
           <div class="priv-box" style="border-left: 3px solid #38bdf8;">
-            <h4 style="color:#bae6fd;">⛓️ On-Chain (Hyperledger Fabric — Canal Binacional <code>mychannel</code>)</h4>
+            <h4 style="color:#bae6fd;">⛓️ On-Chain (Hyperledger Fabric — Binational Channel <code>mychannel</code>)</h4>
             <ul class="priv-list">
-              <li><strong>Chaincode <code>didregistry</code>:</strong> Armazena apenas chaves públicas institucionais (<code>did:fabric:br:uff-...</code>) e governança por MSP (<code>Org1MSP</code> vs. <code>Org2MSP</code>).</li>
-              <li><strong>Chaincode <code>auditlogs</code>:</strong> Registra exclusivamente carimbos de tempo e hashes <code>SHA-256</code> irreversíveis (prova de integridade sem expor o titular).</li>
-              <li><strong>Alta Disponibilidade:</strong> A Itália valida credenciais brasileiras localmente no seu próprio peer (<code>peer0.org2</code>) mesmo se o portal da UFF estiver fora do ar.</li>
+              <li><strong>Chaincode <code>didregistry</code>:</strong> Anchors only public institutional keys (<code>did:fabric:br:uff-...</code>) with strict MSP governance (<code>Org1MSP</code> vs. <code>Org2MSP</code>).</li>
+              <li><strong>Chaincode <code>auditlogs</code>:</strong> Stores exclusively deterministic block timestamps and irreversible <code>SHA-256</code> hashes (tamper-evident proof without exposing the holder).</li>
+              <li><strong>High Availability:</strong> Italy verifies Brazilian credentials locally on its own peer (<code>peer0.org2</code>) even if UFF's portal is completely offline.</li>
             </ul>
           </div>
         </div>
       </div>
 
-      <!-- ================= SEÇÃO DE AUDITORIA IMUTÁVEL (TABELA) ================= -->
+      <!-- ================= IMMUTABLE AUDIT TRAIL TABLE ================= -->
       <div class="section-card">
         <div class="section-header">
           <div>
-            <h3>📜 Trilha de Auditoria Imutável no Hyperledger Fabric (Chaincode <code>auditlogs</code>)</h3>
+            <h3>📜 Immutable Audit Trail on Hyperledger Fabric (Chaincode <code>auditlogs</code>)</h3>
             <div style="font-size:0.79rem; color:var(--muted); margin-top:2px;">
-              Consultado em tempo real a partir do nó italiano (<code>peer0.org2.example.com / :3002</code>)
+              Queried live from the Italian ledger node (<code>peer0.org2.example.com / :3002</code>)
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
-            <span id="auditCountBadge" class="msp-badge msp-it">0 eventos</span>
+            <span id="auditCountBadge" class="msp-badge msp-it">0 events</span>
             <button class="btn-sec" style="width:auto; margin:0; padding:8px 14px; font-size:0.81rem;" onclick="refreshAuditTable()">
-              🔄 Atualizar Ledger
+              🔄 Refresh Ledger
             </button>
           </div>
         </div>
@@ -497,21 +499,21 @@
           <table class="audit-table">
             <thead>
               <tr>
-                <th>Timestamp (Bloco)</th>
-                <th>Jurisdição (MSP)</th>
-                <th>Evento Auditado</th>
-                <th>DID Institucional</th>
-                <th>Hash SHA-256 da Prova (Sem PII)</th>
+                <th>Block Timestamp (UTC)</th>
+                <th>Jurisdiction (MSP)</th>
+                <th>Audited Event</th>
+                <th>Institutional DID</th>
+                <th>Proof SHA-256 Hash (Zero PII)</th>
               </tr>
             </thead>
             <tbody id="auditTableBody">
-              <tr><td colspan="5" style="color:var(--muted); text-align:center; padding:18px;">Carregando registros do Hyperledger Fabric...</td></tr>
+              <tr><td colspan="5" style="color:var(--muted); text-align:center; padding:18px;">Loading records from Hyperledger Fabric...</td></tr>
             </tbody>
           </table>
         </div>
 
         <details class="xray">
-          <summary>🔍 Ver JSON Bruto Retornado pelo Chaincode <code>auditlogs</code></summary>
+          <summary>🔍 View Raw JSON Returned by Chaincode <code>auditlogs</code></summary>
           <div class="xray-content">
             <pre id="auditRawOutput">[]</pre>
           </div>
@@ -519,45 +521,45 @@
       </div>
     </div>
 
-    <!-- ==================== VISÃO SECUNDÁRIA: SIMULADOR BROWSER (SEM CELULAR) ==================== -->
+    <!-- ==================== SECONDARY VIEW: BROWSER SIMULATOR (NO PHONE) ==================== -->
     <div id="viewSim" class="hidden">
       <div class="section-card" style="margin-top:0;">
         <div style="font-size:0.84rem; color:var(--muted); margin-bottom:14px;">
-          Modo de contingência para demonstração local sem smartphone (emula a carteira <code>did:key</code> em memória na porta <code>:4000</code>). Use o botão de login do Keycloak na aba principal caso ainda não esteja autenticado.
+          Fallback mode for local demonstrations without a smartphone (emulates an off-chain <code>did:key</code> wallet in memory on port <code>:4000</code>). Use the Keycloak sign-in button in the primary tab if you are not authenticated yet.
         </div>
         <div class="grid-3">
           <div class="priv-box">
-            <h4><span class="msp-badge msp-br">Org1MSP</span> 1. Emissor UFF</h4>
-            <div class="mono" id="issuerDid" style="color:#34d399; margin-bottom:8px;">Carregando...</div>
-            <label>Nome (Keycloak)</label>
-            <input id="inpName" readonly placeholder="Autentique-se no Keycloak" />
-            <label>Matrícula (Keycloak)</label>
-            <input id="inpReg" readonly placeholder="Autentique-se no Keycloak" />
-            <label>Curso</label>
-            <input id="inpCourse" value="Ciência da Computação" />
-            <label>Instituição</label>
+            <h4><span class="msp-badge msp-br">Org1MSP</span> 1. UFF Issuer</h4>
+            <div class="mono" id="issuerDid" style="color:#34d399; margin-bottom:8px;">Loading...</div>
+            <label>Full Name (Keycloak)</label>
+            <input id="inpName" readonly placeholder="Sign in via Keycloak first" />
+            <label>Student ID (Keycloak)</label>
+            <input id="inpReg" readonly placeholder="Sign in via Keycloak first" />
+            <label>Academic Program</label>
+            <input id="inpCourse" value="Computer Science" />
+            <label>Issuing University</label>
             <input id="inpUniv" value="Universidade Federal Fluminense (UFF)" />
             <button id="btnIssueSim" class="btn-br" onclick="issueCredentialSim()" disabled>
-              1. Emitir para Carteira Simulada
+              1. Issue to Simulated Wallet
             </button>
           </div>
 
           <div class="priv-box">
-            <h4>📱 Carteira Off-Chain (Browser)</h4>
-            <div style="font-size:0.76rem; color:var(--muted);">DID Efêmero Local:</div>
-            <div id="holderDid" class="mono" style="color:#c084fc; margin-bottom:10px;">Carregando...</div>
+            <h4>📱 Off-Chain Wallet (Browser)</h4>
+            <div style="font-size:0.76rem; color:var(--muted);">Local Ephemeral DID:</div>
+            <div id="holderDid" class="mono" style="color:#c084fc; margin-bottom:10px;">Loading...</div>
             <div id="credentialsList">
-              <p style="font-size:0.83rem; color:var(--muted);">Nenhuma credencial emitida no simulador.</p>
+              <p style="font-size:0.83rem; color:var(--muted);">No credentials stored in simulator yet.</p>
             </div>
           </div>
 
           <div class="priv-box">
-            <h4><span class="msp-badge msp-it">Org2MSP</span> 2. Verificador Itália</h4>
+            <h4><span class="msp-badge msp-it">Org2MSP</span> 2. Italian Verifier</h4>
             <button class="btn-it" onclick="presentToItalySim()">
-              2. Apresentar Credencial &amp; Gerar JWT
+              2. Present Credential &amp; Mint JWT
             </button>
             <div id="verifyStatusSim" style="margin-top:12px; font-size:0.85rem;"></div>
-            <pre id="verifyOutputSim">Aguardando apresentação simulada...</pre>
+            <pre id="verifyOutputSim">Waiting for simulated presentation...</pre>
           </div>
         </div>
       </div>
@@ -612,18 +614,18 @@
       document.getElementById('vciWebDid').textContent = webDid;
       document.getElementById('holderDid').textContent = data.holderDid;
 
-      // Status dos Túneis HTTPS
+      // HTTPS Tunnels Status
       const pill = document.getElementById('tunnelPill');
       if (data.publicEndpoints?.isTunnelConfigured) {
         pill.className = 'tunnel-pill ok';
-        pill.textContent = '● Túneis HTTPS Ativos (Pronto para Smartphone)';
-        pill.title = `Emissor: ${data.publicEndpoints.issuerPublicUrl}\nVerificador: ${data.publicEndpoints.verifierPublicUrl}`;
+        pill.textContent = '● HTTPS Tunnels Active (Smartphone Ready)';
+        pill.title = `Issuer: ${data.publicEndpoints.issuerPublicUrl}\nVerifier: ${data.publicEndpoints.verifierPublicUrl}`;
       } else {
         pill.className = 'tunnel-pill';
-        pill.textContent = '⚠ Modo Localhost (Configure túneis HTTPS para usar celular)';
+        pill.textContent = '⚠ Localhost Mode (Configure HTTPS tunnels for mobile wallet)';
       }
 
-      // Sessão OIDC Keycloak
+      // Keycloak OIDC Session
       const statusText = document.getElementById('oidcStatusText');
       const actionArea = document.getElementById('oidcActionArea');
       const studentCard = document.getElementById('uffStudentCard');
@@ -632,13 +634,13 @@
 
       if (data.oidcUser) {
         isOidcLogged = true;
-        statusText.innerHTML = `<span class="status-ok">&#10003; Sessão Federada Ativa</span>`;
-        actionArea.innerHTML = `<a href="/auth/logout" class="btn-link btn-logout">Encerrar Sessão</a>`;
+        statusText.innerHTML = `<span class="status-ok">&#10003; Federated Session Active</span>`;
+        actionArea.innerHTML = `<a href="/auth/logout" class="btn-link btn-logout">Sign Out</a>`;
 
         studentCard.classList.remove('hidden');
         document.getElementById('vciStudentName').textContent = data.oidcUser.name;
         document.getElementById('vciStudentMeta').textContent =
-          `Matrícula: ${data.oidcUser.username} • ${data.oidcUser.email || 'idUFF'}`;
+          `Student ID: ${data.oidcUser.username} • ${data.oidcUser.email || 'idUFF'}`;
 
         document.getElementById('inpName').value = data.oidcUser.name;
         document.getElementById('inpReg').value = data.oidcUser.username;
@@ -647,8 +649,8 @@
         setStepState('vciStep1', 'done');
       } else {
         isOidcLogged = false;
-        statusText.innerHTML = `<span style="color:#cbd5e1;">Faça login com sua matrícula UFF para liberar a emissão.</span>`;
-        actionArea.innerHTML = `<a href="/auth/login" class="btn-link btn-kc">Entrar com Keycloak (idUFF)</a>`;
+        statusText.innerHTML = `<span style="color:#cbd5e1;">Sign in with your UFF student ID to unlock credential issuance.</span>`;
+        actionArea.innerHTML = `<a href="/auth/login" class="btn-link btn-kc">Sign in with Keycloak (idUFF)</a>`;
         studentCard.classList.add('hidden');
         document.getElementById('inpName').value = '';
         document.getElementById('inpReg').value = '';
@@ -657,23 +659,23 @@
         setStepState('vciStep1', '');
       }
 
-      // Lista do Simulador Browser
+      // Browser Simulator Credentials List
       const listEl = document.getElementById('credentialsList');
       if (!data.credentials || data.credentials.length === 0) {
-        listEl.innerHTML = '<p style="font-size:0.83rem; color:var(--muted);">Nenhuma credencial emitida no simulador.</p>';
+        listEl.innerHTML = '<p style="font-size:0.83rem; color:var(--muted);">No credentials stored in simulator yet.</p>';
       } else {
         listEl.innerHTML = data.credentials.map(c => `
           <div class="cred-item">
             <div style="color:#34d399; font-weight:700;">&#10003; ${esc(c.type)}</div>
-            <div style="margin-top:4px;"><strong>Titular:</strong> ${esc(c.subject.name)} (${esc(c.subject.registrationId)})</div>
-            <div><strong>Curso:</strong> ${esc(c.subject.course)}</div>
-            <div class="mono" style="margin-top:6px; color:var(--muted);">Âncora: ${esc(c.issuerDid)}</div>
+            <div style="margin-top:4px;"><strong>Holder:</strong> ${esc(c.subject.name)} (${esc(c.subject.registrationId)})</div>
+            <div><strong>Program:</strong> ${esc(c.subject.course)}</div>
+            <div class="mono" style="margin-top:6px; color:var(--muted);">Anchor: ${esc(c.issuerDid)}</div>
           </div>
         `).join('');
       }
     }
 
-    // ==================== TABELA DE AUDITORIA IMUTÁVEL ====================
+    // ==================== IMMUTABLE AUDIT TABLE ====================
     async function refreshAuditTable() {
       const tbody = document.getElementById('auditTableBody');
       const badge = document.getElementById('auditCountBadge');
@@ -685,12 +687,12 @@
         rawPre.textContent = JSON.stringify(logs, null, 2);
 
         if (!Array.isArray(logs) || logs.length === 0) {
-          badge.textContent = '0 eventos';
-          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:18px;">Nenhum evento gravado no ledger ainda. Realize uma emissão ou verificação!</td></tr>';
+          badge.textContent = '0 events';
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:18px;">No events recorded on the ledger yet. Issue or verify a credential to see live audit entries!</td></tr>';
           return;
         }
 
-        badge.textContent = `${logs.length} evento(s) no ledger`;
+        badge.textContent = `${logs.length} ledger event(s)`;
         tbody.innerHTML = logs.map(item => {
           const isBr = item.actorMSP === 'Org1MSP';
           const mspHtml = isBr
@@ -702,7 +704,9 @@
           if (item.eventType === 'VERIFICATION_REJECTED' || item.eventType === 'DID_DEACTIVATED') evtClass = 'evt-rejected';
 
           const shortHash = item.payloadHash ? `${item.payloadHash.slice(0, 16)}...${item.payloadHash.slice(-8)}` : '-';
-          const timeFormatted = item.timestamp ? new Date(item.timestamp).toLocaleString('pt-BR') : '-';
+          const timeFormatted = item.timestamp
+            ? new Date(item.timestamp).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC')
+            : '-';
 
           return `
             <tr>
@@ -710,16 +714,16 @@
               <td>${mspHtml}</td>
               <td><span class="evt-badge ${evtClass}">${esc(item.eventType)}</span></td>
               <td class="mono" style="color:#cbd5e1;">${esc(item.issuerDid || '-')}</td>
-              <td class="mono" title="SHA-256 completo: ${esc(item.payloadHash)}\nTxID Fabric: ${esc(item.txId)}">${esc(shortHash)}</td>
+              <td class="mono" title="Full SHA-256: ${esc(item.payloadHash)}\nFabric TxID: ${esc(item.txId)}">${esc(shortHash)}</td>
             </tr>
           `;
         }).join('');
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="5" class="status-err" style="text-align:center; padding:14px;">Erro ao consultar VDR Gateway (:3002): ${esc(e)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="status-err" style="text-align:center; padding:14px;">Failed to query VDR Gateway (:3002): ${esc(e)}</td></tr>`;
       }
     }
 
-    // ==================== PORTAL 1: EMISSÃO OPENID4VCI ====================
+    // ==================== PORTAL 1: OPENID4VCI ISSUANCE ====================
     async function generateVciOffer() {
       if (vciPollTimer) clearInterval(vciPollTimer);
       resetVciSteps();
@@ -739,7 +743,7 @@
 
       if (!resp.ok) {
         setStepState('vciStep2', 'fail');
-        alert('Erro ao gerar oferta OpenID4VCI: ' + (data.error || 'falha'));
+        alert('Failed to generate OpenID4VCI offer: ' + (data.error || 'unknown error'));
         return;
       }
 
@@ -751,7 +755,7 @@
       document.getElementById('vciQrImg').src = data.qrcode;
       document.getElementById('vciUriText').textContent = data.credentialOfferUri;
       statusEl.className = 'qr-caption status-wait';
-      statusEl.innerHTML = 'Escaneie o QR Code com o Sphereon Wallet e toque em "Accept"';
+      statusEl.innerHTML = 'Scan the QR Code with Sphereon Wallet and tap "Accept"';
       qrBox.style.display = 'block';
 
       vciPollTimer = setInterval(async () => {
@@ -763,21 +767,21 @@
           if (stData.status === 'token_exchanged') {
             setStepState('vciStep3', 'done');
             setStepState('vciStep4', 'active');
-            statusEl.innerHTML = 'Carteira autenticada! Assinando credencial via OpenBao KMS (Ed25519)...';
+            statusEl.innerHTML = 'Wallet authenticated! Signing credential via OpenBao KMS (Ed25519)...';
           } else if (stData.status === 'issued') {
             clearInterval(vciPollTimer);
             setStepState('vciStep3', 'done');
             setStepState('vciStep4', 'done');
             setStepState('vciStep5', 'done');
             statusEl.className = 'qr-caption status-ok';
-            statusEl.innerHTML = '&#10003; Credencial Acadêmica emitida no celular e auditada no Fabric!';
+            statusEl.innerHTML = '&#10003; Academic Credential issued to mobile wallet &amp; audited on Fabric!';
             refreshAuditTable();
           }
         } catch {}
       }, 1800);
     }
 
-    // ==================== PORTAL 2: VERIFICAÇÃO OPENID4VP 1.0 ====================
+    // ==================== PORTAL 2: OPENID4VP 1.0 VERIFICATION ====================
     async function startVpVerification() {
       if (vpPollTimer) clearInterval(vpPollTimer);
       resetVpSteps();
@@ -791,7 +795,7 @@
 
       welcomeCard.style.display = 'none';
       rejectedCard.style.display = 'none';
-      outEl.textContent = 'Gerando Request Object assinado (OpenID4VP 1.0 + DCQL)...';
+      outEl.textContent = 'Generating signed Request Object (OpenID4VP 1.0 + DCQL)...';
 
       const resp = await fetch('/portal/vp-request', { method: 'POST' });
       const data = await resp.json();
@@ -808,7 +812,7 @@
       document.getElementById('vpQrImg').src = data.qrCodeDataUrl;
       document.getElementById('vpUriText').textContent = data.authorizationRequestUri;
       pollStatus.className = 'qr-caption status-wait';
-      pollStatus.innerHTML = 'Escaneie com o Sphereon Wallet e confirme em "Share"';
+      pollStatus.innerHTML = 'Scan with Sphereon Wallet and confirm "Share"';
       qrBox.style.display = 'block';
       outEl.textContent = JSON.stringify({ sessionId: data.sessionId, status: 'pending', requestUri: data.requestUri }, null, 2);
 
@@ -831,7 +835,7 @@
             document.getElementById('itClaimReg').textContent = claims.registrationId || '-';
             document.getElementById('itClaimCourse').textContent = claims.course || '-';
             document.getElementById('itClaimUniv').textContent = claims.university || '-';
-            document.getElementById('itClaimMsp').textContent = `${ownerMsp} (DID Ativo)`;
+            document.getElementById('itClaimMsp').textContent = `${ownerMsp} (Active DID)`;
             document.getElementById('itHolderDid').textContent = stData.result.holderDid || '-';
 
             welcomeCard.style.display = 'block';
@@ -846,7 +850,7 @@
             setStepState('vpStep4', 'fail');
 
             document.getElementById('vpRejectedReason').textContent =
-              stData.error || 'Falha na verificação criptográfica ou DID revogado no Hyperledger Fabric.';
+              stData.error || 'Cryptographic verification failed or institutional DID was revoked on Hyperledger Fabric.';
             rejectedCard.style.display = 'block';
             outEl.textContent = JSON.stringify(stData, null, 2);
             refreshAuditTable();
@@ -855,7 +859,7 @@
       }, 1800);
     }
 
-    // ==================== FALLBACK: SIMULADOR BROWSER ====================
+    // ==================== FALLBACK: BROWSER SIMULATOR ====================
     async function issueCredentialSim() {
       const body = {
         course: document.getElementById('inpCourse').value,
@@ -868,7 +872,7 @@
       });
       if (!resp.ok) {
         const err = await resp.json();
-        alert('Erro ao emitir: ' + err.error);
+        alert('Issuance error: ' + err.error);
         return;
       }
       await loadWalletState();
@@ -878,7 +882,7 @@
     async function presentToItalySim() {
       const statusEl = document.getElementById('verifyStatusSim');
       const outEl = document.getElementById('verifyOutputSim');
-      statusEl.innerHTML = '<span class="status-wait">Validando no Fabric (:3002) e Keycloak (:8080)...</span>';
+      statusEl.innerHTML = '<span class="status-wait">Verifying on Fabric (:3002) and minting token on Keycloak (:8080)...</span>';
 
       const resp = await fetch('/wallet/present', {
         method: 'POST',
@@ -888,17 +892,17 @@
       const data = await resp.json();
 
       if (resp.ok && data.verified) {
-        statusEl.innerHTML = '<span class="status-ok">&#10003; Credencial validada na Itália e JWT emitido!</span>';
+        statusEl.innerHTML = '<span class="status-ok">&#10003; Benvenuto! Credential verified in Italy &amp; Keycloak JWT minted!</span>';
       } else {
-        statusEl.innerHTML = `<span class="status-err">&#10007; ${esc(data.error || 'Falha na verificação')}</span>`;
+        statusEl.innerHTML = `<span class="status-err">&#10007; ${esc(data.error || 'Verification failed')}</span>`;
       }
       outEl.textContent = JSON.stringify(data, null, 2);
       refreshAuditTable();
     }
 
-    // ==================== REVOGAÇÃO ON-CHAIN (CLÍMAX DA DEMO) ====================
+    // ==================== ON-CHAIN REVOCATION (DEMO CLIMAX) ====================
     async function revokeIssuer() {
-      if (!confirm('ATENÇÃO: Isso marcará o DID institucional da UFF como REVOGADO (deactivated: true) de forma permanente no Hyperledger Fabric via Org1MSP.\n\nApós confirmar, gere um novo QR Code na Itália para demonstrar o bloqueio imediato. Continuar?')) return;
+      if (!confirm('WARNING: This will permanently mark UFF\'s institutional DID as REVOKED (deactivated: true) on Hyperledger Fabric via Org1MSP.\n\nAfter confirming, generate a new QR Code on the Italian portal to demonstrate instant cross-border blocking. Proceed?')) return;
       const resp = await fetch('/wallet/demo-revoke-issuer', { method: 'POST' });
       const data = await resp.json();
       alert(data.message || data.error);

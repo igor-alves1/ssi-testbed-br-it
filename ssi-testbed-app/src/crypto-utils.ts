@@ -14,7 +14,7 @@ export interface AgentKeyPair {
 }
 
 // ============================================================================
-// CODEC BASE58BTC & W3C DID:KEY (Ed25519, P-256 / ES256 e secp256k1 / ES256K)
+// BASE58BTC CODEC & W3C DID:KEY (Ed25519, P-256 / ES256, secp256k1 / ES256K)
 // ============================================================================
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
@@ -64,7 +64,7 @@ export function base58btcDecode(str: string): Buffer {
     for (let i = zeros; i < str.length; i++) {
         const ch = BASE58_ALPHABET.indexOf(str[i]!);
         if (ch === -1) {
-            throw new Error(`Caractere Base58 inválido em did:key: '${str[i]}'`);
+            throw new Error(`Invalid Base58 character in did:key: '${str[i]}'`);
         }
         let carry = ch;
         let j = 0;
@@ -91,13 +91,13 @@ export function base58btcDecode(str: string): Buffer {
 }
 
 /**
- * Converte um JWK público (Ed25519, P-256 ou secp256k1) para did:key padrão W3C
+ * Converts a public JWK (Ed25519, P-256, or secp256k1) into a W3C standard did:key
  */
 export function publicJwkToDidKey(jwk: PublicJwk): string {
     if (jwk.crv === 'Ed25519' && jwk.x) {
         const rawPubKey = Buffer.from(jwk.x, 'base64url');
         if (rawPubKey.length !== 32) {
-            throw new Error(`Tamanho inválido de chave pública Ed25519: ${rawPubKey.length} bytes`);
+            throw new Error(`Invalid Ed25519 public key length: ${rawPubKey.length} bytes`);
         }
         const multicodecBytes = Buffer.concat([Buffer.from([0xed, 0x01]), rawPubKey]);
         return `did:key:z${base58btcEncode(multicodecBytes)}`;
@@ -121,21 +121,21 @@ export function publicJwkToDidKey(jwk: PublicJwk): string {
         return `did:key:z${base58btcEncode(Buffer.concat([prefix, compressed]))}`;
     }
 
-    throw new Error(`Curva não suportada para conversão did:key: ${jwk.crv}`);
+    throw new Error(`Unsupported curve for did:key conversion: ${jwk.crv}`);
 }
 
 /**
- * Resolve did:key:z... (jwk_jcs-pub z2dm..., Ed25519 z6Mk..., P-256 zDn..., secp256k1 zQ3s...) e did:jwk:...
+ * Resolves did:key:z... (jwk_jcs-pub z2dm..., Ed25519 z6Mk..., P-256 zDn..., secp256k1 zQ3s...) and did:jwk:...
  */
 export function didKeyToPublicJwk(didOrKid: string): { did: string; publicJwk: PublicJwk } {
     const cleanDid = didOrKid.split('#')[0] || '';
 
-    // Suporte adicional a did:jwk:... (usado em alguns perfis EBSI/OID4VCI)
+    // Support did:jwk:... (used in several EBSI/OID4VCI profiles)
     if (cleanDid.startsWith('did:jwk:')) {
         const jwkJson = Buffer.from(cleanDid.slice('did:jwk:'.length), 'base64url').toString('utf8');
         const parsed = JSON.parse(jwkJson) as Partial<PublicJwk>;
         if (!parsed.kty || !parsed.crv || !parsed.x) {
-            throw new Error('Chave did:jwk malformada');
+            throw new Error('Malformed did:jwk public key');
         }
         return {
             did: cleanDid,
@@ -149,18 +149,18 @@ export function didKeyToPublicJwk(didOrKid: string): { did: string; publicJwk: P
     }
 
     if (!cleanDid.startsWith('did:key:z')) {
-        throw new Error(`DID não utiliza método did:key multibase base58btc: ${didOrKid}`);
+        throw new Error(`DID does not use base58btc multibase did:key format: ${didOrKid}`);
     }
 
     const multibasePayload = cleanDid.slice('did:key:z'.length);
     const decoded = base58btcDecode(multibasePayload);
 
-    // 1. jwk_jcs-pub (multicodec 0xeb51 -> varint 0xd1 0xd6 0x03 + JSON UTF-8 do JWK | padrão Sphereon / EBSI)
+    // 1. jwk_jcs-pub (multicodec 0xeb51 -> varint 0xd1 0xd6 0x03 + UTF-8 JWK JSON | Sphereon / EBSI standard)
     if (decoded.length > 3 && decoded[0] === 0xd1 && decoded[1] === 0xd6 && decoded[2] === 0x03) {
         const jwkJson = decoded.subarray(3).toString('utf8');
         const parsed = JSON.parse(jwkJson) as Partial<PublicJwk>;
         if (!parsed.kty || !parsed.crv || !parsed.x) {
-            throw new Error('JWK interno inválido em did:key (jwk_jcs-pub)');
+            throw new Error('Invalid embedded JWK inside did:key (jwk_jcs-pub)');
         }
         return {
             did: cleanDid,
@@ -185,7 +185,7 @@ export function didKeyToPublicJwk(didOrKid: string): { did: string; publicJwk: P
         };
     }
 
-    // 3. P-256 / ES256 raw (multicodec varint 0x80 0x24 + 33 bytes comprimidos ou 65 descomprimidos)
+    // 3. P-256 / ES256 raw (multicodec varint 0x80 0x24 + 33 compressed or 65 uncompressed bytes)
     if (decoded[0] === 0x80 && decoded[1] === 0x24 && (decoded.length === 35 || decoded.length === 67)) {
         const uncompressed =
             decoded.length === 67
@@ -208,7 +208,7 @@ export function didKeyToPublicJwk(didOrKid: string): { did: string; publicJwk: P
         };
     }
 
-    // 4. secp256k1 / ES256K raw (multicodec varint 0xe7 0x01 + 33 bytes comprimidos)
+    // 4. secp256k1 / ES256K raw (multicodec varint 0xe7 0x01 + 33 compressed bytes)
     if (decoded.length === 35 && decoded[0] === 0xe7 && decoded[1] === 0x01) {
         const uncompressed = crypto.ECDH.convertKey(
             decoded.subarray(2),
@@ -229,12 +229,12 @@ export function didKeyToPublicJwk(didOrKid: string): { did: string; publicJwk: P
     }
 
     throw new Error(
-        `Tipo de chave did:key não suportado (prefixo 0x${decoded.subarray(0, 3).toString('hex')}, ${decoded.length} bytes)`
+        `Unsupported did:key key type (prefix 0x${decoded.subarray(0, 3).toString('hex')}, ${decoded.length} bytes)`
     );
 }
 
 /**
- * Extrai { holderDid, holderJwk } do JWT (proof OpenID4VCI ou vp_token OpenID4VP)
+ * Extracts { holderDid, holderJwk } from a JWT (OpenID4VCI proof or OpenID4VP vp_token)
  */
 export function resolveHolderKeyFromJwt(
     header: Record<string, unknown>,
@@ -263,12 +263,12 @@ export function resolveHolderKeyFromJwt(
     }
 
     throw new Error(
-        'Não foi possível extrair a chave pública do titular (esperado header.kid com did:key/did:jwk, header.jwk ou payload.iss)'
+        'Could not extract holder public key (expected header.kid with did:key/did:jwk, header.jwk, or payload.iss)'
     );
 }
 
 // ============================================================================
-// GERAÇÃO DE CHAVES E ASSINATURA / VERIFICAÇÃO JWT (EdDSA, ES256, ES256K)
+// KEY GENERATION & JWT SIGNING / VERIFICATION (EdDSA, ES256, ES256K)
 // ============================================================================
 
 export function generateEd25519KeyPair(): AgentKeyPair {
@@ -319,7 +319,7 @@ export function decodeJwt(jwt: string): {
 } {
     const parts = jwt.trim().split('.');
     if (parts.length !== 3 || !parts[0] || !parts[1]) {
-        throw new Error('Formato de JWT inválido');
+        throw new Error('Invalid JWT format');
     }
     return {
         header: JSON.parse(base64UrlDecode(parts[0])) as Record<string, unknown>,
@@ -330,7 +330,7 @@ export function decodeJwt(jwt: string): {
 export function verifyJwtEdDsa(jwt: string, publicJwk: PublicJwk): Record<string, unknown> {
     const parts = jwt.trim().split('.');
     if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
-        throw new Error('Formato de JWT inválido');
+        throw new Error('Invalid JWT format');
     }
 
     const signingInput = `${parts[0]}.${parts[1]}`;
@@ -343,19 +343,19 @@ export function verifyJwtEdDsa(jwt: string, publicJwk: PublicJwk): Record<string
 
     const isValid = crypto.verify(null, Buffer.from(signingInput), publicKey, signature);
     if (!isValid) {
-        throw new Error('Assinatura criptográfica Ed25519 inválida');
+        throw new Error('Invalid Ed25519 cryptographic signature');
     }
 
     return JSON.parse(base64UrlDecode(parts[1])) as Record<string, unknown>;
 }
 
 /**
- * Verifica JWT assinado por carteira mobile (EdDSA, ES256 ou ES256K)
+ * Verifies a JWT signed by a mobile wallet (EdDSA, ES256, or ES256K)
  */
 export function verifyHolderJwt(jwt: string, publicJwk: PublicJwk): Record<string, unknown> {
     const parts = jwt.trim().split('.');
     if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
-        throw new Error('Formato de JWT inválido');
+        throw new Error('Invalid JWT format');
     }
 
     const header = JSON.parse(base64UrlDecode(parts[0])) as { alg?: string };
@@ -384,18 +384,18 @@ export function verifyHolderJwt(jwt: string, publicJwk: PublicJwk): Record<strin
             signature
         );
     } else {
-        throw new Error(`Algoritmo de assinatura da carteira não suportado: '${alg}'`);
+        throw new Error(`Unsupported wallet signature algorithm: '${alg}'`);
     }
 
     if (!isValid) {
-        throw new Error(`Assinatura criptográfica ${alg} da carteira inválida`);
+        throw new Error(`Invalid wallet ${alg} cryptographic signature`);
     }
 
     return JSON.parse(base64UrlDecode(parts[1])) as Record<string, unknown>;
 }
 
 // ============================================================================
-// VALIDAÇÃO DE ACCESS TOKEN OIDC DO KEYCLOAK (RS256 via JWKS)
+// KEYCLOAK OIDC ACCESS TOKEN VERIFICATION (RS256 via JWKS)
 // ============================================================================
 
 export async function verifyKeycloakAccessToken(
@@ -405,28 +405,28 @@ export async function verifyKeycloakAccessToken(
 ): Promise<Record<string, unknown>> {
     const parts = token.split('.');
     if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
-        throw new Error('Token OIDC malformado');
+        throw new Error('Malformed OIDC token');
     }
 
     const header = JSON.parse(base64UrlDecode(parts[0])) as { alg?: string; kid?: string };
     const payload = JSON.parse(base64UrlDecode(parts[1])) as Record<string, unknown>;
 
     if (header.alg !== 'RS256' || !header.kid) {
-        throw new Error(`Algoritmo ou kid não suportado no token OIDC: ${header.alg || 'ausente'}`);
+        throw new Error(`Unsupported algorithm or missing kid in OIDC token: ${header.alg || 'missing'}`);
     }
 
     if (payload.iss !== expectedIssuer) {
-        throw new Error(`Emissor OIDC inválido: esperado '${expectedIssuer}', recebido '${String(payload.iss)}'`);
+        throw new Error(`Invalid OIDC issuer: expected '${expectedIssuer}', received '${String(payload.iss)}'`);
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
     if (typeof payload.exp === 'number' && payload.exp <= nowSec) {
-        throw new Error('Token OIDC expirado. Faça login novamente no Keycloak.');
+        throw new Error('OIDC token expired. Please sign in to Keycloak again.');
     }
 
     const jwksResp = await fetch(jwksUrl);
     if (!jwksResp.ok) {
-        throw new Error(`Falha ao obter chaves públicas JWKS do Keycloak (${jwksResp.status})`);
+        throw new Error(`Failed to fetch Keycloak public JWKS (${jwksResp.status})`);
     }
 
     const jwksData = (await jwksResp.json()) as {
@@ -435,7 +435,7 @@ export async function verifyKeycloakAccessToken(
 
     const matchingKey = jwksData.keys?.find((k) => k.kid === header.kid && k.use === 'sig');
     if (!matchingKey) {
-        throw new Error(`Chave pública '${header.kid}' não encontrada no JWKS do Keycloak`);
+        throw new Error(`Public key '${header.kid}' not found in Keycloak JWKS`);
     }
 
     const publicKey = crypto.createPublicKey({
@@ -448,14 +448,14 @@ export async function verifyKeycloakAccessToken(
     const isValid = crypto.verify('RSA-SHA256', Buffer.from(signingInput), publicKey, signature);
 
     if (!isValid) {
-        throw new Error('Assinatura digital do token Keycloak inválida');
+        throw new Error('Invalid Keycloak OIDC token digital signature');
     }
 
     return payload;
 }
 
 // ============================================================================
-// INTEGRAÇÃO COM OPENBAO KMS (Transit Engine - Ed25519)
+// OPENBAO KMS INTEGRATION (Transit Engine - Ed25519)
 // ============================================================================
 
 export async function fetchOpenBaoPublicJwk(
@@ -469,7 +469,7 @@ export async function fetchOpenBaoPublicJwk(
 
     if (!resp.ok) {
         const errText = await resp.text();
-        throw new Error(`Falha ao consultar chave '${keyName}' no OpenBao: ${errText}`);
+        throw new Error(`Failed to query key '${keyName}' from OpenBao: ${errText}`);
     }
 
     const body = (await resp.json()) as {
@@ -482,7 +482,7 @@ export async function fetchOpenBaoPublicJwk(
     const version = String(body.data?.latest_version || 1);
     const pubKeyBase64 = body.data?.keys?.[version]?.public_key;
     if (!pubKeyBase64) {
-        throw new Error(`Chave pública não encontrada na resposta do OpenBao para '${keyName}'`);
+        throw new Error(`Public key missing in OpenBao response for '${keyName}'`);
     }
 
     const xBase64Url = Buffer.from(pubKeyBase64, 'base64').toString('base64url');
@@ -515,13 +515,13 @@ export async function signJwtWithOpenBao(
 
     if (!resp.ok) {
         const errText = await resp.text();
-        throw new Error(`Falha ao assinar JWT no OpenBao: ${errText}`);
+        throw new Error(`Failed to sign JWT via OpenBao: ${errText}`);
     }
 
     const body = (await resp.json()) as { data?: { signature?: string } };
     const vaultSignature = body.data?.signature;
     if (!vaultSignature) {
-        throw new Error('Assinatura ausente na resposta do OpenBao');
+        throw new Error('Signature missing in OpenBao response');
     }
 
     const rawSigBase64 = vaultSignature.split(':').pop() || '';
