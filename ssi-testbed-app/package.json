@@ -1,20 +1,22 @@
 {
   "name": "ssi-testbed-app",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "2.0.0",
+  "description": "Testbed SSI Binacional Brasil-Italia com suporte a OpenID4VCI e OpenID4VP",
+  "main": "dist/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc",
+    "start": "node dist/server.js"
   },
-  "keywords": [],
   "type": "commonjs",
   "dependencies": {
     "express": "^5.3.0",
-    "jose": "^6.2.18"
+    "jose": "^6.2.18",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.11",
-    "typescript": "^7.0.2"
+    "@types/node": "^22.13.0",
+    "@types/qrcode": "^1.5.5",
+    "typescript": "^5.8.2"
   }
 }
