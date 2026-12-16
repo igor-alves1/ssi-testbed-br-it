@@ -172,6 +172,8 @@ async function issueAcademicVcJwt(
     vcPayload: Record<string, unknown>;
 }> {
     const nowSec = Math.floor(Date.now() / 1000);
+    const issuedAtSec = nowSec - 60;
+    const expiresAtSec = nowSec + 86400 * 180;
     const credentialId = `urn:uuid:${crypto.randomUUID()}`;
 
     const useDidWebBridge = flowLabel === 'openid4vci' && ISSUER_PUBLIC_URL.startsWith('https://');
@@ -180,25 +182,25 @@ async function issueAcademicVcJwt(
     const vcPayload: Record<string, unknown> = {
         iss: jwtIssuerDid,
         sub: holderDid,
-        nbf: nowSec - 120,
-        iat: nowSec - 60,
-        exp: nowSec + 86400 * 180,
+        nbf: issuedAtSec,
+        iat: issuedAtSec,
+        exp: expiresAtSec,
         jti: credentialId,
         ...(holderJwk
             ? {
-                  cnf: {
-                      jwk: holderJwk,
-                      ...(holderKid ? { kid: holderKid } : {}),
-                  },
-              }
+                cnf: {
+                    jwk: holderJwk,
+                    ...(holderKid ? { kid: holderKid } : {}),
+                },
+            }
             : {}),
         vc: {
             '@context': ['https://www.w3.org/2018/credentials/v1'],
             id: credentialId,
             type: ['VerifiableCredential', 'AcademicAffiliationCredential'],
             issuer: jwtIssuerDid,
-            issuanceDate: new Date((nowSec - 60) * 1000).toISOString(),
-            expirationDate: new Date((nowSec + 86400 * 180) * 1000).toISOString(),
+            issuanceDate: new Date(issuedAtSec * 1000).toISOString(),
+            expirationDate: new Date(expiresAtSec * 1000).toISOString(),
             credentialSubject: {
                 id: holderDid,
                 name: student.name,
